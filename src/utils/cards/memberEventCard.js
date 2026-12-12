@@ -10,6 +10,7 @@ const {
 } = require("./cardBase");
 const { drawPixelText, fitPixelText } = require("./pixelText");
 const { BRAND_COLORS, colorHex } = require("../brandColors");
+const { readableAccent } = require("./accentContrast");
 
 const FONT_FAMILY = "Meowz Sans";
 const FONT_CANDIDATES = [
@@ -214,7 +215,7 @@ async function createMemberEventCardBuffer({
       minSize: 20,
       weight: 700,
       alpha: 0.92,
-      color: eventAccent,
+      color: readableAccent(eventAccent),
     });
   } else {
     drawCenteredText(ctx, `WELCOME ${nameText}`, width / 2, nameY, 900, 64, {
@@ -225,7 +226,7 @@ async function createMemberEventCardBuffer({
       minSize: 20,
       weight: 700,
       alpha: 0.92,
-      color: eventAccent,
+      color: readableAccent(eventAccent),
     });
   }
 
