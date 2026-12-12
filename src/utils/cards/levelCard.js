@@ -19,8 +19,8 @@ async function createLevelCardBuffer({
   backgroundUrl,
   title,
 }) {
-  const accent = colorHex(BRAND_COLORS.leveling);
-  const accentLight = colorHex(BRAND_COLORS.primaryLight);
+  const accent = colorHex(accentColor ?? BRAND_COLORS.leveling);
+  const accentLight = colorHex(accentColor ?? BRAND_COLORS.primaryLight);
 
   const safeName = String(displayName || username || "Unknown");
   const safeRank = rank || "-";
