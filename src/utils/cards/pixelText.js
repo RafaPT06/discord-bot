@@ -58,7 +58,8 @@ function normalizeText(text) {
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toUpperCase()
-    .replace(/[^A-Z0-9#/:._\-!?%()@' >]/g, "?");
+    .replace(/[^A-Z0-9#/:._\-!?%()@' >]/gu, "")
+    .trim() || "UNKNOWN";
 }
 
 function measurePixelText(text, size) {
@@ -111,7 +112,7 @@ function fitPixelText(text, maxWidth, startSize, minSize = 4) {
     size -= 1;
   }
 
-  return minSize;
+  return Math.min(minSize, maxWidth / Math.max(1, measurePixelText(text, 1)));
 }
 
 module.exports = { normalizeText, measurePixelText, drawPixelText, fitPixelText };
