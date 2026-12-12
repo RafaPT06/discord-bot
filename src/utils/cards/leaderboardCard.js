@@ -6,7 +6,7 @@ const { drawPixelText, fitPixelText } = require("./pixelText");
 async function createLeaderboardCardBuffer({
   guildName = "Level Ranking",
   entries = [],
-  accentColor = 0x7c3aed,
+  accentColor = 0xa0a0a0,
   backgroundUrl,
 }) {
   const accent = colorHex(BRAND_COLORS.primary);
@@ -26,17 +26,17 @@ async function createLeaderboardCardBuffer({
       ctx.fillRect(0, 0, width, height);
     } catch {
       const gradient = ctx.createLinearGradient(0, 0, width, height);
-      gradient.addColorStop(0, "#080511");
-      gradient.addColorStop(0.55, "#170d2b");
-      gradient.addColorStop(1, "#050308");
+      gradient.addColorStop(0, "#080808");
+      gradient.addColorStop(0.55, "#1c1c1c");
+      gradient.addColorStop(1, "#080808");
       ctx.fillStyle = gradient;
       ctx.fillRect(0, 0, width, height);
     }
   } else {
     const gradient = ctx.createLinearGradient(0, 0, width, height);
-    gradient.addColorStop(0, "#080511");
-    gradient.addColorStop(0.55, "#170d2b");
-    gradient.addColorStop(1, "#050308");
+    gradient.addColorStop(0, "#080808");
+    gradient.addColorStop(0.55, "#1c1c1c");
+    gradient.addColorStop(1, "#080808");
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, width, height);
   }
