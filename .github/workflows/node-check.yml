@@ -65,3 +65,6 @@ jobs:
 
       - name: Test Server Layout restore preflight
         run: node scripts/test-server-layout-restore-preflight.js
+
+      - name: Test brand color regressions
+        run: node scripts/test-brand-colors.js

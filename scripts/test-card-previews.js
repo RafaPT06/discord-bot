@@ -1,0 +1,35 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { loadImage } = require("canvas");
+const cards = [
+  ["achievement", "achievementCard", "createAchievementCardBuffer", 520],
+  ["achievements", "achievementsListCard", "createAchievementsListCardBuffer", 650],
+  ["leaderboard", "leaderboardCard", "createLeaderboardCardBuffer", 900],
+  ["level", "levelCard", "createLevelCardBuffer", 420],
+  ["profile", "profileCard", "createProfileCardBuffer", 650],
+  ["stats", "statsCard", "createStatsCardBuffer", 650],
+  ["welcome", "memberEventCard", "createMemberEventCardBuffer", 560],
+  ["goodbye", "memberEventCard", "createMemberEventCardBuffer", 560],
+];
+const variants = [["silver", undefined], ["purple", 0x8b5cf6], ["blue", 0x5865f2], ["black", 0]];
+const sample = { username: "preview", displayName: "Meowz Preview", guildName: "Meowz", rank: 2, level: 12, previousLevel: 11, currentXp: 350, neededXp: 500, totalXp: 4500, memberNumber: 42, achievementName: "First Steps", description: "Earn your first level", achievements: [{ name: "First Steps", description: "Earn your first level" }], entries: [{ displayName: "Meowz Preview", level: 12, totalXp: 4500 }], messages: 200, commandsUsed: 30, levelsGained: 12, xpToday: 100, xpWeek: 700, achievementsUnlocked: 1, achievementsTotal: 10, prestige: 0 };
+async function main() {
+  const dir = path.resolve("card-previews");
+  fs.mkdirSync(dir, { recursive: true });
+  for (const [name, moduleName, exportName, height] of cards) {
+    const render = require("../src/utils/cards/" + moduleName)[exportName];
+    const buffers = [];
+    for (const [variant, accentColor] of variants) {
+      const buffer = await render({ ...sample, type: name, accentColor });
+      const image = await loadImage(buffer);
+      assert.equal(image.width, 1200, name);
+      assert.equal(image.height, height, name);
+      assert.ok(buffers.every(previous => !previous.equals(buffer)), name + " ignored accent " + variant);
+      buffers.push(buffer);
+      fs.writeFileSync(path.join(dir, name + "-" + variant + ".png"), buffer);
+    }
+  }
+  console.log("Generated 32 distinct card previews");
+}
+main().catch(error => { console.error(error); process.exitCode = 1; });

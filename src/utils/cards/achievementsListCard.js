@@ -10,18 +10,19 @@ const {
 } = require("./cardBase");
 const { drawPixelText, fitPixelText } = require("./pixelText");
 const { BRAND_COLORS, colorHex } = require("../brandColors");
+const { readableAccent } = require("./accentContrast");
 
 async function createAchievementsListCardBuffer({
   username,
   displayName,
   avatarUrl,
   achievements = [],
-  accentColor = 0xfbbf24,
+  accentColor = 0xa0a0a0,
   backgroundUrl,
 }) {
   const width = 1200;
   const height = 650;
-  const accent = colorHex(BRAND_COLORS.achievement);
+  const accent = colorHex(accentColor ?? BRAND_COLORS.achievement);
   const safeName = String(displayName || username || "Unknown");
   const list = Array.isArray(achievements) ? achievements.slice(0, 8) : [];
 
@@ -59,7 +60,7 @@ async function createAchievementsListCardBuffer({
 
   const nameSize = fitPixelText(safeName, 310, 5, 3);
   drawPixelText(ctx, safeName, 175, 305, nameSize, "#ffffff", "center");
-  drawPixelText(ctx, `${list.length} UNLOCKED`, 175, 355, 4, accent, "center");
+  drawPixelText(ctx, `${list.length} UNLOCKED`, 175, 355, 4, readableAccent(accent), "center");
 
   drawPixelText(ctx, "ACHIEVEMENTS", 705, 105, 7, "#ffffff", "center");
   drawPixelText(ctx, "UNLOCKED ONLY", 705, 160, 4, "#ffffff", "center", 0.65);
@@ -81,7 +82,7 @@ async function createAchievementsListCardBuffer({
       ctx.fillRect(370, y - 15, 680, 1);
     }
 
-    drawPixelText(ctx, "#", 395, y, 4, accent, "left");
+    drawPixelText(ctx, "#", 395, y, 4, readableAccent(accent), "left");
     drawPixelText(ctx, name, 440, y, fitPixelText(name, 300, 4, 3), "#ffffff", "left");
     drawPixelText(ctx, desc, 1040, y, fitPixelText(desc, 350, 3, 2), "#ffffff", "right", 0.60);
   }

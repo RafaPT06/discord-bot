@@ -10,6 +10,7 @@ const {
 } = require("./cardBase");
 const { drawPixelText, fitPixelText } = require("./pixelText");
 const { BRAND_COLORS, colorHex } = require("../brandColors");
+const { readableAccent } = require("./accentContrast");
 
 const FONT_FAMILY = "Meowz Sans";
 const FONT_CANDIDATES = [
@@ -20,13 +21,6 @@ const FONT_CANDIDATES = [
   { path: "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf", weight: "normal" },
   { path: "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf", weight: "bold" },
 ];
-
-const BRAND_PURPLE = colorHex(BRAND_COLORS.primary);
-const BRAND_PURPLE_RGB = "139,92,246";
-
-function brandRgba(alpha) {
-  return `rgba(${BRAND_PURPLE_RGB},${alpha})`;
-}
 
 function registerCardFonts() {
   let registered = false;
@@ -147,7 +141,9 @@ async function createMemberEventCardBuffer({
   const width = 1200;
   const height = 560;
   const isGoodbye = String(type).toLowerCase() === "goodbye";
-  const eventAccent = BRAND_PURPLE;
+  const eventAccent = colorHex(accentColor ?? BRAND_COLORS.primary);
+  const rgb = [1, 3, 5].map(offset => parseInt(eventAccent.slice(offset, offset + 2), 16)).join(",");
+  const brandRgba = alpha => `rgba(${rgb},${alpha})`;
   const safeGuildName = cleanProfileText(guildName, "THE SERVER");
   const { nameText, memberText } = renderMemberEventTemplate(null, {
     type,
@@ -180,7 +176,7 @@ async function createMemberEventCardBuffer({
   // accent geometry, glass panel, avatar size, and vertical layout.
   drawAccentShapes(ctx, eventAccent, width, height);
   roundRect(ctx, 54, 44, width - 108, height - 88, 30);
-  ctx.fillStyle = "rgba(8,10,17,0.76)";
+  ctx.fillStyle = "rgba(8,8,8,0.76)";
   ctx.fill();
   ctx.strokeStyle = brandRgba(0.16);
   ctx.lineWidth = 2;
@@ -219,7 +215,7 @@ async function createMemberEventCardBuffer({
       minSize: 20,
       weight: 700,
       alpha: 0.92,
-      color: BRAND_PURPLE,
+      color: readableAccent(eventAccent),
     });
   } else {
     drawCenteredText(ctx, `WELCOME ${nameText}`, width / 2, nameY, 900, 64, {
@@ -230,7 +226,7 @@ async function createMemberEventCardBuffer({
       minSize: 20,
       weight: 700,
       alpha: 0.92,
-      color: BRAND_PURPLE,
+      color: readableAccent(eventAccent),
     });
   }
 

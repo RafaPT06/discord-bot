@@ -12,13 +12,14 @@ const {
 } = require("./cardBase");
 const { drawPixelText, fitPixelText } = require("./pixelText");
 const { BRAND_COLORS, colorHex } = require("../brandColors");
+const { readableAccent } = require("./accentContrast");
 
 function statBox(ctx, x, y, w, h, label, value, accent) {
   roundRect(ctx, x, y, w, h, 14);
   ctx.fillStyle = "rgba(255,255,255,0.08)";
   ctx.fill();
   drawPixelText(ctx, label, x + 20, y + 18, 3, "#ffffff", "left", 0.55);
-  drawPixelText(ctx, String(value), x + w - 20, y + 55, fitPixelText(String(value), w - 40, 5, 3), accent, "right", 0.95);
+  drawPixelText(ctx, String(value), x + w - 20, y + 55, fitPixelText(String(value), w - 40, 5, 3), readableAccent(accent), "right", 0.95);
 }
 
 async function createStatsCardBuffer({
@@ -38,12 +39,12 @@ async function createStatsCardBuffer({
   xpWeek,
   achievementsUnlocked,
   achievementsTotal,
-  accentColor = 0x5865f2,
+  accentColor = 0xa0a0a0,
   backgroundUrl,
 }) {
   const width = 1200;
   const height = 650;
-  const accent = colorHex(BRAND_COLORS.primary);
+  const accent = colorHex(accentColor ?? BRAND_COLORS.primary);
   const safeName = String(displayName || username || "Unknown");
   const percent = Math.floor((Number(currentXp || 0) / Math.max(1, Number(neededXp || 1))) * 100);
 
@@ -82,12 +83,12 @@ async function createStatsCardBuffer({
   const nameSize = fitPixelText(safeName, 320, 5, 3);
   drawPixelText(ctx, safeName, 177, 310, nameSize, "#ffffff", "center");
   drawPixelText(ctx, `RANK #${rank || "-"}`, 177, 360, 4, "#ffffff", "center", 0.70);
-  drawPixelText(ctx, `LEVEL ${Number(level || 0)}`, 177, 405, 4, accent, "center");
+  drawPixelText(ctx, `LEVEL ${Number(level || 0)}`, 177, 405, 4, readableAccent(accent), "center");
 
   drawPixelText(ctx, "USER STATS", 700, 105, 7, "#ffffff", "center");
 
   drawPixelText(ctx, `${shortNumber(currentXp)}/${shortNumber(neededXp)} XP`, 1040, 180, 4, "#ffffff", "right", 0.85);
-  drawProgressBar(ctx, 400, 205, 640, 42, percent, accent);
+  drawProgressBar(ctx, 400, 205, 640, 42, percent, readableAccent(accent));
   drawPixelText(ctx, `TOTAL ${shortNumber(totalXp)} XP`, 720, 270, 4, "#ffffff", "center", 0.70);
 
   statBox(ctx, 390, 325, 210, 95, "MESSAGES", shortNumber(messages), accent);
