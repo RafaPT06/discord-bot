@@ -94,26 +94,19 @@ async function createProfileCardBuffer({
   const mainNameSize = fitPixelText(safeName, 610, 7, 4);
   drawPixelText(ctx, safeName, 450, 175, mainNameSize, "#ffffff", "left");
 
-  drawPixelText(ctx, "RANK", 620, 265, 4, "#ffffff", "right", 0.65);
-  drawPixelText(ctx, `#${safeRank}`, 700, 265, 4, "#ffffff", "right");
+  const stats = [
+    ["RANK", "#" + safeRank], ["LEVEL", String(safeLevel)], ["COMMANDS", shortNumber(safeCommandCount)],
+    ["MESSAGES", shortNumber(safeMessageCount)], ["ACHIEVEMENTS", safeAchievementsUnlocked + "/" + safeAchievementsTotal], ["PRESTIGE", String(safePrestige)],
+  ];
+  stats.forEach(([label, value], i) => {
+    const x = 550 + (i % 3) * 220;
+    const y = 245 + Math.floor(i / 3) * 57;
+    drawPixelText(ctx, label, x, y, 2, "#ffffff", "center", 0.65);
+    drawPixelText(ctx, value, x, y + 20, fitPixelText(value, 190, 4, 2), "#ffffff", "center");
+  });
 
-  drawPixelText(ctx, "LEVEL", 860, 265, 4, "#ffffff", "right", 0.65);
-  drawPixelText(ctx, String(safeLevel).padStart(2, "0"), 945, 265, 4, "#ffffff", "right");
-
-  drawPixelText(ctx, "COMMANDS", 1080, 265, 4, "#ffffff", "right", 0.65);
-  drawPixelText(ctx, shortNumber(safeCommandCount), 1145, 265, 4, "#ffffff", "right");
-
-  drawPixelText(ctx, "MSG", 620, 320, 3, "#ffffff", "right", 0.65);
-  drawPixelText(ctx, shortNumber(safeMessageCount), 700, 320, 3, "#ffffff", "right");
-
-  drawPixelText(ctx, "ACH", 860, 320, 3, "#ffffff", "right", 0.65);
-  drawPixelText(ctx, `${safeAchievementsUnlocked}/${safeAchievementsTotal}`, 945, 320, 3, "#ffffff", "right");
-
-  drawPixelText(ctx, "PRESTIGE", 1080, 320, 3, "#ffffff", "right", 0.65);
-  drawPixelText(ctx, String(safePrestige), 1145, 320, 3, "#ffffff", "right");
-
-  drawPixelText(ctx, `${shortNumber(safeCurrentXp)}/${shortNumber(safeNeededXp)} XP`, 1085, 360, 5, "#ffffff", "right");
-  drawProgressBar(ctx, 450, 400, 635, 46, percent, accentLight);
+  drawPixelText(ctx, `${shortNumber(safeCurrentXp)}/${shortNumber(safeNeededXp)} XP`, 1085, 365, 4, "#ffffff", "right");
+  drawProgressBar(ctx, 450, 402, 635, 40, percent, accentLight);
 
   drawPixelText(ctx, `TOTAL: ${shortNumber(safeTotalXp)} XP`, 768, 475, 4, "#ffffff", "center", 0.92);
 
@@ -121,13 +114,13 @@ async function createProfileCardBuffer({
   ctx.fillStyle = "rgba(255,255,255,0.08)";
   ctx.fill();
   drawPixelText(ctx, "JOINED", 600, 530, 3, "#ffffff", "center", 0.55);
-  drawPixelText(ctx, joinedText, 600, 558, 4, "#ffffff", "center");
+  drawPixelText(ctx, joinedText, 600, 553, 3, "#ffffff", "center");
 
   roundRect(ctx, 790, 515, 300, 68, 12);
   ctx.fillStyle = "rgba(255,255,255,0.08)";
   ctx.fill();
   drawPixelText(ctx, "CREATED", 940, 530, 3, "#ffffff", "center", 0.55);
-  drawPixelText(ctx, createdText, 940, 558, 4, "#ffffff", "center");
+  drawPixelText(ctx, createdText, 940, 553, 3, "#ffffff", "center");
 
   return canvas.toBuffer("image/png");
 }
