@@ -1,6 +1,7 @@
 const { createCanvas } = require("canvas");
 const { WIDTH, HEIGHT, shortNumber, imageFromUrl, drawDefaultBackground, drawAccentShapes, roundRect, drawCircularImage, drawAvatarFallback, drawProgressBar } = require("./cardBase");
 const { BRAND_COLORS, colorHex } = require("../brandColors");
+const { readableAccent } = require("./accentContrast");
 const { drawPixelText, fitPixelText } = require("./pixelText");
 const { drawPixelEmojiText } = require("./unicodeText");
 
@@ -66,7 +67,7 @@ async function createLevelCardBuffer({
   }
 
   if (isLevelUpCard) {
-    drawPixelText(ctx, "LEVEL UP!", 365, 95, 5, accentLight, "left");
+    drawPixelText(ctx, "LEVEL UP!", 365, 95, 5, readableAccent(accentLight), "left");
   }
 
   const renderedName = await drawPixelEmojiText(ctx, safeName, 365, 178, {
@@ -121,7 +122,7 @@ async function createLevelCardBuffer({
     "right"
   );
 
-  drawProgressBar(ctx, 365, 250, 720, 54, percent, accentLight);
+  drawProgressBar(ctx, 365, 250, 720, 54, percent, readableAccent(accentLight));
 
   drawPixelText(
     ctx,
