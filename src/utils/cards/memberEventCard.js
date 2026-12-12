@@ -21,11 +21,11 @@ const FONT_CANDIDATES = [
   { path: "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf", weight: "bold" },
 ];
 
-const BRAND_PURPLE = colorHex(BRAND_COLORS.primary);
-const BRAND_PURPLE_RGB = "139,92,246";
+const BRAND_SILVER = colorHex(BRAND_COLORS.primary);
+const BRAND_SILVER_RGB = "160,160,160";
 
 function brandRgba(alpha) {
-  return `rgba(${BRAND_PURPLE_RGB},${alpha})`;
+  return `rgba(${BRAND_SILVER_RGB},${alpha})`;
 }
 
 function registerCardFonts() {
@@ -147,7 +147,7 @@ async function createMemberEventCardBuffer({
   const width = 1200;
   const height = 560;
   const isGoodbye = String(type).toLowerCase() === "goodbye";
-  const eventAccent = BRAND_PURPLE;
+  const eventAccent = BRAND_SILVER;
   const safeGuildName = cleanProfileText(guildName, "THE SERVER");
   const { nameText, memberText } = renderMemberEventTemplate(null, {
     type,
@@ -180,7 +180,7 @@ async function createMemberEventCardBuffer({
   // accent geometry, glass panel, avatar size, and vertical layout.
   drawAccentShapes(ctx, eventAccent, width, height);
   roundRect(ctx, 54, 44, width - 108, height - 88, 30);
-  ctx.fillStyle = "rgba(8,10,17,0.76)";
+  ctx.fillStyle = "rgba(8,8,8,0.76)";
   ctx.fill();
   ctx.strokeStyle = brandRgba(0.16);
   ctx.lineWidth = 2;
@@ -219,7 +219,7 @@ async function createMemberEventCardBuffer({
       minSize: 20,
       weight: 700,
       alpha: 0.92,
-      color: BRAND_PURPLE,
+      color: BRAND_SILVER,
     });
   } else {
     drawCenteredText(ctx, `WELCOME ${nameText}`, width / 2, nameY, 900, 64, {
@@ -230,7 +230,7 @@ async function createMemberEventCardBuffer({
       minSize: 20,
       weight: 700,
       alpha: 0.92,
-      color: BRAND_PURPLE,
+      color: BRAND_SILVER,
     });
   }
 
