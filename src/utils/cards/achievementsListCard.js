@@ -21,7 +21,7 @@ async function createAchievementsListCardBuffer({
 }) {
   const width = 1200;
   const height = 650;
-  const accent = colorHex(BRAND_COLORS.achievement);
+  const accent = colorHex(accentColor ?? BRAND_COLORS.achievement);
   const safeName = String(displayName || username || "Unknown");
   const list = Array.isArray(achievements) ? achievements.slice(0, 8) : [];
 
