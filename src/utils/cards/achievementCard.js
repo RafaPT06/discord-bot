@@ -52,7 +52,7 @@ async function createAchievementCardBuffer({ username, displayName, avatarUrl, a
   const descSize = fitPixelText(safeDescription, 700, 5, 3);
   drawPixelText(ctx, safeDescription, 645, 325, descSize, "#ffffff", "center", 0.75);
 
-  const nameSize = fitPixelText(safeName, 360, 4, 3);
+  const nameSize = fitPixelText(safeName, 260, 4, 3);
   drawPixelText(ctx, safeName, 187, 385, nameSize, "#ffffff", "center", 0.9);
 
   return canvas.toBuffer("image/png");
