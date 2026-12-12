@@ -15,7 +15,7 @@ async function createLevelCardBuffer({
   currentXp,
   neededXp,
   totalXp,
-  accentColor = 0x7c3aed,
+  accentColor = 0xa0a0a0,
   backgroundUrl,
   title,
 }) {
