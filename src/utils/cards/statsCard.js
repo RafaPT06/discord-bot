@@ -43,7 +43,7 @@ async function createStatsCardBuffer({
 }) {
   const width = 1200;
   const height = 650;
-  const accent = colorHex(BRAND_COLORS.primary);
+  const accent = colorHex(accentColor ?? BRAND_COLORS.primary);
   const safeName = String(displayName || username || "Unknown");
   const percent = Math.floor((Number(currentXp || 0) / Math.max(1, Number(neededXp || 1))) * 100);
 
