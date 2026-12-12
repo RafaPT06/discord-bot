@@ -16,7 +16,7 @@ async function createAchievementsListCardBuffer({
   displayName,
   avatarUrl,
   achievements = [],
-  accentColor = 0xfbbf24,
+  accentColor = 0xa0a0a0,
   backgroundUrl,
 }) {
   const width = 1200;
