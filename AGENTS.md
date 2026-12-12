@@ -24,7 +24,7 @@ Repositories:
 ## Website design
 
 - Dark-only Meowz theme.
-- Purple and cyan gradients.
+- Neutral black, charcoal and silver gradients; preserve semantic status colours.
 - Glass cards and rounded components.
 - Responsive layouts using grid, flex, clamp, rem, percentages,
   min(), max(), and viewport units.
