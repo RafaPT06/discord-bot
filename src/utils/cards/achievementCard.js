@@ -3,7 +3,7 @@ const { imageFromUrl, drawDefaultBackground, drawAccentShapes, roundRect, drawCi
 const { BRAND_COLORS, colorHex } = require("../brandColors");
 const { drawPixelText, fitPixelText } = require("./pixelText");
 
-async function createAchievementCardBuffer({ username, displayName, avatarUrl, achievementName, description, accentColor = 0xfbbf24, backgroundUrl }) {
+async function createAchievementCardBuffer({ username, displayName, avatarUrl, achievementName, description, accentColor = 0xa0a0a0, backgroundUrl }) {
   const width = 1200;
   const height = 520;
   const accent = colorHex(BRAND_COLORS.achievement);
