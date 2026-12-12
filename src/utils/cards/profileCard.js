@@ -20,7 +20,7 @@ async function createProfileCardBuffer({
   prestige = 0,
   joinedAt,
   createdAt,
-  accentColor = 0x7c3aed,
+  accentColor = 0xa0a0a0,
   backgroundUrl,
 }) {
   const PROFILE_WIDTH = 1200;
