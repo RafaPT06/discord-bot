@@ -13,7 +13,11 @@ const cards = [
   ["goodbye", "memberEventCard", "createMemberEventCardBuffer", 560],
 ];
 const variants = [["silver", undefined], ["purple", 0x8b5cf6], ["blue", 0x5865f2], ["black", 0]];
-const sample = { username: "preview", displayName: "Meowz Preview", guildName: "Meowz", rank: 2, level: 12, previousLevel: 11, currentXp: 350, neededXp: 500, totalXp: 4500, memberNumber: 42, achievementName: "First Steps", description: "Earn your first level", achievements: [{ name: "First Steps", description: "Earn your first level" }], entries: [{ displayName: "Meowz Preview", level: 12, totalXp: 4500 }], messages: 200, commandsUsed: 30, levelsGained: 12, xpToday: 100, xpWeek: 700, achievementsUnlocked: 1, achievementsTotal: 10, prestige: 0 };
+const { normalizeText, measurePixelText, fitPixelText } = require("../src/utils/cards/pixelText");
+const longName = "Professional Meower 🐈 🐈 🐈 🐈 🐈";
+assert.equal(normalizeText(longName), "PROFESSIONAL MEOWER");
+assert.ok(measurePixelText(longName, fitPixelText(longName, 260, 4, 3)) <= 260.000001);
+const sample = { username: "preview", displayName: longName, guildName: "Meowz", rank: 2, level: 12, previousLevel: 11, currentXp: 350, neededXp: 500, totalXp: 4500, memberNumber: 42, achievementName: "First Steps", description: "Earn your first level", achievements: [{ name: "First Steps", description: "Earn your first level" }], entries: [{ displayName: longName, level: 12, totalXp: 4500 }], messages: 200, commandsUsed: 30, levelsGained: 12, xpToday: 100, xpWeek: 700, achievementsUnlocked: 1, achievementsTotal: 10, prestige: 0 };
 async function main() {
   const dir = path.resolve("card-previews");
   fs.mkdirSync(dir, { recursive: true });
