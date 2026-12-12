@@ -27,7 +27,7 @@ function clampColor(value) {
 }
 
 function resolveBrandColor(value) {
-  if (typeof value === 'number' && [0x8b5cf6, 0x7c3aed, 0x5865f2].includes(value)) return MEOWZ_SILVER;
+  // Explicit colors are user choices; only absent values use the brand default.
   return value ?? MEOWZ_SILVER;
 }
 
