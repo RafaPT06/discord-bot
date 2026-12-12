@@ -41,22 +41,11 @@ async function createLeaderboardCardBuffer({
     ctx.fillRect(0, 0, width, height);
   }
 
-  ctx.globalAlpha = 0.10;
-
-  for (let i = 0; i < 34; i += 1) {
-    ctx.fillStyle = i % 2 ? "#ffffff" : accent;
-    ctx.beginPath();
-    ctx.arc(
-      Math.random() * width,
-      Math.random() * height,
-      50 + Math.random() * 170,
-      0,
-      Math.PI * 2
-    );
-    ctx.fill();
-  }
-
-  ctx.globalAlpha = 1;
+  const glow = ctx.createRadialGradient(width, 0, 0, width, 0, width);
+  glow.addColorStop(0, accent + "20");
+  glow.addColorStop(1, accent + "00");
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, width, height);
 
   drawPixelText(
     ctx,
