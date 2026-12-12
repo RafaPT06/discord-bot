@@ -9,7 +9,7 @@ function clamp(n, min, max) {
 }
 
 function hexFromColor(color) {
-  const n = Number(color) || 0xa0a0a0;
+  const n = color == null || !Number.isFinite(Number(color)) ? 0xa0a0a0 : Number(color);
   return `#${n.toString(16).padStart(6, "0").slice(-6)}`;
 }
 
@@ -100,27 +100,6 @@ async function imageFromUrl(url) {
   }
 }
 
-function hashSeed(value) {
-  const text = String(value ?? "");
-  let hash = 2166136261;
-  for (let i = 0; i < text.length; i += 1) {
-    hash ^= text.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  return hash >>> 0;
-}
-
-function seededRandom(seed) {
-  let state = seed >>> 0 || 0x9e3779b9;
-  return () => {
-    state += 0x6d2b79f5;
-    let value = state;
-    value = Math.imul(value ^ (value >>> 15), value | 1);
-    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
-    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 function drawDefaultBackground(ctx, accent, width = WIDTH, height = HEIGHT, seed = null) {
   const gradient = ctx.createLinearGradient(0, 0, width, height);
 
@@ -131,27 +110,10 @@ function drawDefaultBackground(ctx, accent, width = WIDTH, height = HEIGHT, seed
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, width, height);
 
-  ctx.globalAlpha = 0.16;
-  const random = seed === null || seed === undefined || seed === ""
-    ? Math.random
-    : seededRandom(hashSeed(seed));
-
-  for (let i = 0; i < 26; i += 1) {
-    ctx.fillStyle = i % 2 ? "#ffffff" : accent;
-    ctx.beginPath();
-    ctx.arc(
-      random() * width,
-      random() * height,
-      60 + random() * 150,
-      0,
-      Math.PI * 2
-    );
-    ctx.fill();
-  }
-
-  ctx.globalAlpha = 1;
-
-  ctx.fillStyle = "rgba(0,0,0,0.52)";
+  const glow = ctx.createRadialGradient(width * 0.8, 0, 0, width * 0.8, 0, width * 0.7);
+  glow.addColorStop(0, accent + "18");
+  glow.addColorStop(1, accent + "00");
+  ctx.fillStyle = glow;
   ctx.fillRect(0, 0, width, height);
 }
 
