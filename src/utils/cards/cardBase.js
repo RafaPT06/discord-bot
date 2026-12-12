@@ -205,4 +205,31 @@ function drawProgressBar(ctx, x, y, w, h, percent, accent) {
   }
 }
 
-module.exports = { WIDTH, HEIGHT, clamp, hexFromColor, shortNumber, roundRect, imageFromUrl, drawDefaultBackground, drawAccentShapes, drawAvatarFallback, drawCircularImage, drawProgressBar };
+async function drawCardBackground(ctx, { backgroundUrl, accent, width = WIDTH, height = HEIGHT, overlay = 0.62, shapes = true }) {
+  let loaded = false;
+  if (backgroundUrl) {
+    try {
+      const bg = await imageFromUrl(backgroundUrl);
+      const scale = Math.max(width / bg.width, height / bg.height);
+      const sw = bg.width * scale;
+      const sh = bg.height * scale;
+      ctx.drawImage(bg, (width - sw) / 2, (height - sh) / 2, sw, sh);
+      ctx.fillStyle = `rgba(0,0,0,${overlay})`;
+      ctx.fillRect(0, 0, width, height);
+      loaded = true;
+    } catch {}
+  }
+  if (!loaded) drawDefaultBackground(ctx, accent, width, height);
+  if (shapes) drawAccentShapes(ctx, accent, width, height);
+}
+
+async function drawCardAvatar(ctx, { avatarUrl, x, y, size, label }) {
+  try {
+    const avatar = await imageFromUrl(avatarUrl);
+    drawCircularImage(ctx, avatar, x, y, size);
+  } catch {
+    drawAvatarFallback(ctx, x, y, size, label);
+  }
+}
+
+module.exports = { drawCardBackground, drawCardAvatar, WIDTH, HEIGHT, clamp, hexFromColor, shortNumber, roundRect, imageFromUrl, drawDefaultBackground, drawAccentShapes, drawAvatarFallback, drawCircularImage, drawProgressBar };
