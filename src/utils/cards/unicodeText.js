@@ -79,7 +79,7 @@ function fitPixelEmojiText(value, maxWidth, startSize, minSize = 3) {
   while (size > minSize && measurePixelEmojiText(value, size) > maxWidth) {
     size -= 1;
   }
-  return size;
+  return Math.min(size, maxWidth / Math.max(1, measurePixelEmojiText(value, 1)));
 }
 
 async function drawPixelEmojiText(ctx, value, x, y, options = {}) {
