@@ -9,7 +9,7 @@ function clamp(n, min, max) {
 }
 
 function hexFromColor(color) {
-  const n = Number(color) || 0x7c3aed;
+  const n = Number(color) || 0xa0a0a0;
   return `#${n.toString(16).padStart(6, "0").slice(-6)}`;
 }
 
@@ -124,9 +124,9 @@ function seededRandom(seed) {
 function drawDefaultBackground(ctx, accent, width = WIDTH, height = HEIGHT, seed = null) {
   const gradient = ctx.createLinearGradient(0, 0, width, height);
 
-  gradient.addColorStop(0, "#080511");
-  gradient.addColorStop(0.55, "#170d2b");
-  gradient.addColorStop(1, "#050308");
+  gradient.addColorStop(0, "#080808");
+  gradient.addColorStop(0.55, "#1c1c1c");
+  gradient.addColorStop(1, "#080808");
 
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, width, height);
@@ -156,7 +156,11 @@ function drawDefaultBackground(ctx, accent, width = WIDTH, height = HEIGHT, seed
 }
 
 function drawAccentShapes(ctx, accent, width = WIDTH, height = HEIGHT) {
-  ctx.fillStyle = accent;
+  const wave = ctx.createLinearGradient(0, height, width, 0);
+  wave.addColorStop(0, accent);
+  wave.addColorStop(0.55, '#303030');
+  wave.addColorStop(1, accent);
+  ctx.fillStyle = wave;
 
   ctx.beginPath();
   ctx.moveTo(0, height);
