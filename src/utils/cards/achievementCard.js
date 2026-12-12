@@ -1,6 +1,7 @@
 const { createCanvas } = require("canvas");
 const { imageFromUrl, drawDefaultBackground, drawAccentShapes, roundRect, drawCircularImage, drawAvatarFallback } = require("./cardBase");
 const { BRAND_COLORS, colorHex } = require("../brandColors");
+const { readableAccent } = require("./accentContrast");
 const { drawPixelText, fitPixelText } = require("./pixelText");
 
 async function createAchievementCardBuffer({ username, displayName, avatarUrl, achievementName, description, accentColor = 0xa0a0a0, backgroundUrl }) {
@@ -43,7 +44,7 @@ async function createAchievementCardBuffer({ username, displayName, avatarUrl, a
   }
 
   drawPixelText(ctx, "ACHIEVEMENT", 645, 115, 6, "#ffffff", "center", 0.85);
-  drawPixelText(ctx, "UNLOCKED", 645, 165, 6, accent, "center", 1);
+  drawPixelText(ctx, "UNLOCKED", 645, 165, 6, readableAccent(accent), "center", 1);
 
   const achSize = fitPixelText(safeAchievement, 650, 7, 4);
   drawPixelText(ctx, safeAchievement, 645, 245, achSize, "#ffffff", "center");
