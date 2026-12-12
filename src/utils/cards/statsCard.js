@@ -38,7 +38,7 @@ async function createStatsCardBuffer({
   xpWeek,
   achievementsUnlocked,
   achievementsTotal,
-  accentColor = 0x5865f2,
+  accentColor = 0xa0a0a0,
   backgroundUrl,
 }) {
   const width = 1200;
