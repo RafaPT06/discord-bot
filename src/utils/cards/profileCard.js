@@ -25,8 +25,8 @@ async function createProfileCardBuffer({
 }) {
   const PROFILE_WIDTH = 1200;
   const PROFILE_HEIGHT = 650;
-  const accent = colorHex(BRAND_COLORS.primary);
-  const accentLight = colorHex(BRAND_COLORS.primaryLight);
+  const accent = colorHex(accentColor ?? BRAND_COLORS.primary);
+  const accentLight = colorHex(accentColor ?? BRAND_COLORS.primaryLight);
 
   const safeName = String(displayName || username || "Unknown");
   const safeRank = rank || "-";
