@@ -9,7 +9,7 @@ async function createLeaderboardCardBuffer({
   accentColor = 0xa0a0a0,
   backgroundUrl,
 }) {
-  const accent = colorHex(BRAND_COLORS.primary);
+  const accent = colorHex(accentColor ?? BRAND_COLORS.primary);
   const width = 1200;
   const height = 900;
   const canvas = createCanvas(width, height);
