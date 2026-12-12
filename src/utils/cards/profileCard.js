@@ -1,6 +1,7 @@
 const { createCanvas } = require("canvas");
 const { shortNumber, imageFromUrl, drawDefaultBackground, drawAccentShapes, roundRect, drawCircularImage, drawAvatarFallback, drawProgressBar } = require("./cardBase");
 const { BRAND_COLORS, colorHex } = require("../brandColors");
+const { readableAccent } = require("./accentContrast");
 const { drawPixelText, fitPixelText } = require("./pixelText");
 
 async function createProfileCardBuffer({
@@ -80,7 +81,7 @@ async function createProfileCardBuffer({
     drawAvatarFallback(ctx, 145, 145, 190);
   }
 
-  drawPixelText(ctx, "PROFILE", 240, 390, 5, accent, "center");
+  drawPixelText(ctx, "PROFILE", 240, 390, 5, readableAccent(accent), "center");
 
   const leftNameSize = fitPixelText(safeName, 240, 5, 3);
   drawPixelText(ctx, safeName, 240, 440, leftNameSize, "#ffffff", "center");
@@ -106,7 +107,7 @@ async function createProfileCardBuffer({
   });
 
   drawPixelText(ctx, `${shortNumber(safeCurrentXp)}/${shortNumber(safeNeededXp)} XP`, 1085, 365, 4, "#ffffff", "right");
-  drawProgressBar(ctx, 450, 402, 635, 40, percent, accentLight);
+  drawProgressBar(ctx, 450, 402, 635, 40, percent, readableAccent(accentLight));
 
   drawPixelText(ctx, `TOTAL: ${shortNumber(safeTotalXp)} XP`, 768, 475, 4, "#ffffff", "center", 0.92);
 
