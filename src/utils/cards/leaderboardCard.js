@@ -1,5 +1,4 @@
-const { createCanvas } = require("canvas");
-const { shortNumber, drawCardBackground, roundRect, drawCardAvatar } = require("./cardBase");
+const { createCardSurface, shortNumber, drawCardBackground, roundRect, drawCardAvatar } = require("./cardBase");
 const { BRAND_COLORS, colorHex } = require("../brandColors");
 const { drawPixelText, fitPixelText } = require("./pixelText");
 const { drawPixelEmojiText } = require("./unicodeText");
@@ -13,8 +12,7 @@ async function createLeaderboardCardBuffer({
   const accent = colorHex(accentColor ?? BRAND_COLORS.primary);
   const width = 1200;
   const height = 900;
-  const canvas = createCanvas(width, height);
-  const ctx = canvas.getContext("2d");
+  const { canvas, ctx } = createCardSurface(width, height);
 
   await drawCardBackground(ctx, { backgroundUrl, accent, width, height, overlay: 0.70, shapes: false, fallback(ctx) {
     const gradient = ctx.createLinearGradient(0, 0, width, height);
