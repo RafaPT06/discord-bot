@@ -1,8 +1,6 @@
-const { createCanvas, registerFont } = require("canvas");
+const { registerFont } = require("canvas");
 const { existsSync } = require("node:fs");
-const {
-  drawCardBackground, roundRect, drawCardAvatar,
-} = require("./cardBase");
+const { createCardSurface, drawCardBackground, roundRect, drawCardAvatar, } = require("./cardBase");
 const { drawPixelText, fitPixelText } = require("./pixelText");
 const { BRAND_COLORS, colorHex } = require("../brandColors");
 const { readableAccent } = require("./accentContrast");
@@ -148,8 +146,7 @@ async function createMemberEventCardBuffer({
     memberNumber,
   });
 
-  const canvas = createCanvas(width, height);
-  const ctx = canvas.getContext("2d");
+  const { canvas, ctx } = createCardSurface(width, height);
 
   await drawCardBackground(ctx, { backgroundUrl, accent: eventAccent, width, height, overlay: 0.66 });
   roundRect(ctx, 54, 44, width - 108, height - 88, 30);
