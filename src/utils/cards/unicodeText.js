@@ -3,6 +3,7 @@ const { normalizeText, measurePixelText, drawPixelText } = require("./pixelText"
 
 const TWEMOJI_BASE_URL = "https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72";
 const emojiImageCache = new Map();
+const MAX_EMOJI_CACHE = 256;
 const emojiPattern = /[\p{Extended_Pictographic}\p{Regional_Indicator}\u20e3]/u;
 
 function splitGraphemes(value) {
@@ -48,7 +49,11 @@ async function getEmojiImage(value) {
   const asset = emojiAssetName(value);
   if (!asset) return null;
   if (!emojiImageCache.has(asset)) {
-    const promise = imageFromUrl(`${TWEMOJI_BASE_URL}/${asset}.png`).catch(() => null);
+    if (emojiImageCache.size >= MAX_EMOJI_CACHE) emojiImageCache.delete(emojiImageCache.keys().next().value);
+    const promise = imageFromUrl(`${TWEMOJI_BASE_URL}/${asset}.png`).catch(() => {
+      if (emojiImageCache.get(asset) === promise) emojiImageCache.delete(asset);
+      return null;
+    });
     emojiImageCache.set(asset, promise);
   }
   return emojiImageCache.get(asset);
@@ -101,9 +106,10 @@ async function drawPixelEmojiText(ctx, value, x, y, options = {}) {
   if (align === "center") cursor -= width / 2;
   if (align === "right") cursor -= width;
 
-  for (const run of runs) {
+  const images = await Promise.all(runs.map(run => run.type === "emoji" ? getEmojiImage(run.value) : null));
+  for (const [index, run] of runs.entries()) {
     if (run.type === "emoji") {
-      const image = await getEmojiImage(run.value);
+      const image = images[index];
       const emojiSize = 7 * size;
       if (image) {
         ctx.save();
