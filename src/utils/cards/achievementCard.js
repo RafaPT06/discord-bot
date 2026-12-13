@@ -1,5 +1,4 @@
-const { createCanvas } = require("canvas");
-const { drawCardBackground, roundRect, drawCardAvatar } = require("./cardBase");
+const { createCardSurface, drawCardBackground, roundRect, drawCardAvatar } = require("./cardBase");
 const { BRAND_COLORS, colorHex } = require("../brandColors");
 const { readableAccent } = require("./accentContrast");
 const { drawPixelText, fitPixelText } = require("./pixelText");
@@ -13,8 +12,7 @@ async function createAchievementCardBuffer({ username, displayName, avatarUrl, a
   const safeAchievement = String(achievementName || "Achievement");
   const safeDescription = String(description || "Unlocked");
 
-  const canvas = createCanvas(width, height);
-  const ctx = canvas.getContext("2d");
+  const { canvas, ctx } = createCardSurface(width, height);
 
   await drawCardBackground(ctx, { backgroundUrl, accent, width: width, height: height, overlay: 0.68 });
   roundRect(ctx, 50, 55, width - 100, height - 110, 20);
