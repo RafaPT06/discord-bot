@@ -7,6 +7,7 @@ const cards = [
   ["achievements", "achievementsListCard", "createAchievementsListCardBuffer", 650],
   ["leaderboard", "leaderboardCard", "createLeaderboardCardBuffer", 900],
   ["level", "levelCard", "createLevelCardBuffer", 420],
+  ["level-up", "levelCard", "createLevelCardBuffer", 420],
   ["profile", "profileCard", "createProfileCardBuffer", 650],
   ["stats", "statsCard", "createStatsCardBuffer", 650],
   ["welcome", "memberEventCard", "createMemberEventCardBuffer", 560],
@@ -17,6 +18,12 @@ const { normalizeText, measurePixelText, fitPixelText } = require("../src/utils/
 const longName = "Professional Meower 🐈 🐈 🐈 🐈 🐈";
 assert.equal(normalizeText(longName), "PROFESSIONAL MEOWER");
 assert.ok(measurePixelText(longName, fitPixelText(longName, 260, 4, 3)) <= 260.000001);
+const { measurePixelEmojiText, fitPixelEmojiText } = require("../src/utils/cards/unicodeText");
+for (const name of [longName, "🐈".repeat(32), "A".repeat(80), "Casey ❤️"]) {
+  for (const width of [100, 260, 430, 720]) {
+    assert.ok(measurePixelEmojiText(name, fitPixelEmojiText(name, width, 6, 4)) <= width + 0.000001);
+  }
+}
 const sample = { username: "preview", displayName: longName, guildName: "Meowz", rank: 2, level: 12, previousLevel: 11, currentXp: 350, neededXp: 500, totalXp: 4500, memberNumber: 42, achievementName: "First Steps", description: "Earn your first level", achievements: [{ name: "First Steps", description: "Earn your first level" }], entries: [{ displayName: longName, level: 12, totalXp: 4500 }], messages: 200, commandsUsed: 30, levelsGained: 12, xpToday: 100, xpWeek: 700, achievementsUnlocked: 1, achievementsTotal: 10, prestige: 0 };
 async function main() {
   const dir = path.resolve("card-previews");
@@ -25,7 +32,7 @@ async function main() {
     const render = require("../src/utils/cards/" + moduleName)[exportName];
     const buffers = [];
     for (const [variant, accentColor] of variants) {
-      const buffer = await render({ ...sample, type: name, accentColor });
+      const buffer = await render({ ...sample, type: name, title: name === "level-up" ? "Level up!" : undefined, accentColor });
       const image = await loadImage(buffer);
       assert.equal(image.width, 1200, name);
       assert.equal(image.height, height, name);
@@ -34,6 +41,6 @@ async function main() {
       fs.writeFileSync(path.join(dir, name + "-" + variant + ".png"), buffer);
     }
   }
-  console.log("Generated 32 distinct card previews");
+  console.log("Generated 36 distinct card previews");
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });
