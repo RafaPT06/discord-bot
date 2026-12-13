@@ -1,10 +1,7 @@
-const { createCanvas } = require("canvas");
-const {
-  hexFromColor,
+const { createCardSurface, hexFromColor,
   shortNumber,
   drawCardBackground, roundRect, drawCardAvatar,
-  drawProgressBar,
-} = require("./cardBase");
+  drawProgressBar, } = require("./cardBase");
 const { drawPixelText, fitPixelText } = require("./pixelText");
 const { drawPixelEmojiText } = require("./unicodeText");
 const { BRAND_COLORS, colorHex } = require("../brandColors");
@@ -44,8 +41,7 @@ async function createStatsCardBuffer({
   const safeName = String(displayName || username || "Unknown");
   const percent = Math.floor((Number(currentXp || 0) / Math.max(1, Number(neededXp || 1))) * 100);
 
-  const canvas = createCanvas(width, height);
-  const ctx = canvas.getContext("2d");
+  const { canvas, ctx } = createCardSurface(width, height);
 
   await drawCardBackground(ctx, { backgroundUrl, accent, width: width, height: height, overlay: 0.66 });
 
