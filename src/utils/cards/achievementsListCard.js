@@ -1,14 +1,10 @@
 const { createCanvas } = require("canvas");
 const {
   hexFromColor,
-  imageFromUrl,
-  drawDefaultBackground,
-  drawAccentShapes,
-  roundRect,
-  drawCircularImage,
-  drawAvatarFallback,
+  drawCardBackground, roundRect, drawCardAvatar,
 } = require("./cardBase");
 const { drawPixelText, fitPixelText } = require("./pixelText");
+const { drawPixelEmojiText } = require("./unicodeText");
 const { BRAND_COLORS, colorHex } = require("../brandColors");
 const { readableAccent } = require("./accentContrast");
 
@@ -29,37 +25,15 @@ async function createAchievementsListCardBuffer({
   const canvas = createCanvas(width, height);
   const ctx = canvas.getContext("2d");
 
-  if (backgroundUrl) {
-    try {
-      const bg = await imageFromUrl(backgroundUrl);
-      const scale = Math.max(width / bg.width, height / bg.height);
-      const sw = bg.width * scale;
-      const sh = bg.height * scale;
-      ctx.drawImage(bg, (width - sw) / 2, (height - sh) / 2, sw, sh);
-      ctx.fillStyle = "rgba(0,0,0,0.66)";
-      ctx.fillRect(0, 0, width, height);
-    } catch {
-      drawDefaultBackground(ctx, accent, width, height);
-    }
-  } else {
-    drawDefaultBackground(ctx, accent, width, height);
-  }
-
-  drawAccentShapes(ctx, accent, width, height);
+  await drawCardBackground(ctx, { backgroundUrl, accent, width: width, height: height, overlay: 0.66 });
 
   roundRect(ctx, 40, 55, width - 80, height - 110, 18);
   ctx.fillStyle = "rgba(0,0,0,0.50)";
   ctx.fill();
 
-  try {
-    const avatar = await imageFromUrl(avatarUrl);
-    drawCircularImage(ctx, avatar, 90, 105, 170);
-  } catch {
-    drawAvatarFallback(ctx, 90, 105, 170);
-  }
+  await drawCardAvatar(ctx, { avatarUrl, x: 90, y: 105, size: 170, label: safeName });
 
-  const nameSize = fitPixelText(safeName, 310, 5, 3);
-  drawPixelText(ctx, safeName, 175, 305, nameSize, "#ffffff", "center");
+  await drawPixelEmojiText(ctx, safeName, 175, 305, { maxWidth: 260, startSize: 5, minSize: 3, align: "center" });
   drawPixelText(ctx, `${list.length} UNLOCKED`, 175, 355, 4, readableAccent(accent), "center");
 
   drawPixelText(ctx, "ACHIEVEMENTS", 705, 105, 7, "#ffffff", "center");
