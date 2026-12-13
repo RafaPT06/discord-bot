@@ -1,4 +1,4 @@
-const { loadImage } = require("canvas");
+const { loadImage, createCanvas } = require("canvas");
 const { drawPixelText } = require("./pixelText");
 
 const WIDTH = 1200;
@@ -232,4 +232,9 @@ async function drawCardAvatar(ctx, { avatarUrl, x, y, size, label, fallback = dr
   }
 }
 
-module.exports = { drawCardBackground, drawCardAvatar, WIDTH, HEIGHT, clamp, hexFromColor, shortNumber, roundRect, imageFromUrl, drawDefaultBackground, drawAccentShapes, drawAvatarFallback, drawCircularImage, drawProgressBar };
+function createCardSurface(width, height) {
+  const canvas = createCanvas(width, height);
+  return { canvas, ctx: canvas.getContext("2d") };
+}
+
+module.exports = { createCardSurface, drawCardBackground, drawCardAvatar, WIDTH, HEIGHT, clamp, hexFromColor, shortNumber, roundRect, imageFromUrl, drawDefaultBackground, drawAccentShapes, drawAvatarFallback, drawCircularImage, drawProgressBar };
