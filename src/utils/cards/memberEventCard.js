@@ -1,12 +1,7 @@
 const { createCanvas, registerFont } = require("canvas");
 const { existsSync } = require("node:fs");
 const {
-  imageFromUrl,
-  drawDefaultBackground,
-  drawAccentShapes,
-  roundRect,
-  drawCircularImage,
-  drawAvatarFallback,
+  drawCardBackground, roundRect, drawCardAvatar,
 } = require("./cardBase");
 const { drawPixelText, fitPixelText } = require("./pixelText");
 const { BRAND_COLORS, colorHex } = require("../brandColors");
@@ -77,7 +72,8 @@ function fitCanvasFont(ctx, value, maxWidth, startSize, minSize = 24, weight = 8
     if (ctx.measureText(text).width <= maxWidth) break;
     size -= 2;
   }
-  return size;
+  ctx.font = `${resolvedWeight} ${size}px ${FONT_STACK}`;
+  return Math.min(size, size * maxWidth / Math.max(1, ctx.measureText(text).width));
 }
 
 function drawCenteredText(ctx, value, x, y, maxWidth, startSize, options = {}) {
@@ -152,29 +148,10 @@ async function createMemberEventCardBuffer({
     memberNumber,
   });
 
-  const backgroundSeed = `${type}:${nameText}:${safeGuildName}:${memberNumber || 0}:${eventAccent}`;
   const canvas = createCanvas(width, height);
   const ctx = canvas.getContext("2d");
 
-  if (backgroundUrl) {
-    try {
-      const bg = await imageFromUrl(backgroundUrl);
-      const scale = Math.max(width / bg.width, height / bg.height);
-      const sw = bg.width * scale;
-      const sh = bg.height * scale;
-      ctx.drawImage(bg, (width - sw) / 2, (height - sh) / 2, sw, sh);
-      ctx.fillStyle = "rgba(0,0,0,0.66)";
-      ctx.fillRect(0, 0, width, height);
-    } catch {
-      drawDefaultBackground(ctx, eventAccent, width, height, backgroundSeed);
-    }
-  } else {
-    drawDefaultBackground(ctx, eventAccent, width, height, backgroundSeed);
-  }
-
-  // Welcome and goodbye cards intentionally share the exact same outer shape,
-  // accent geometry, glass panel, avatar size, and vertical layout.
-  drawAccentShapes(ctx, eventAccent, width, height);
+  await drawCardBackground(ctx, { backgroundUrl, accent: eventAccent, width, height, overlay: 0.66 });
   roundRect(ctx, 54, 44, width - 108, height - 88, 30);
   ctx.fillStyle = "rgba(8,8,8,0.76)";
   ctx.fill();
@@ -187,12 +164,7 @@ async function createMemberEventCardBuffer({
 
   if (showAvatar !== false) {
     const avatarX = (width - avatarSize) / 2;
-    try {
-      const avatar = await imageFromUrl(avatarUrl);
-      drawCircularImage(ctx, avatar, avatarX, avatarY, avatarSize);
-    } catch {
-      drawAvatarFallback(ctx, avatarX, avatarY, avatarSize, nameText);
-    }
+    await drawCardAvatar(ctx, { avatarUrl, x: avatarX, y: avatarY, size: avatarSize, label: nameText });
     ctx.save();
     ctx.beginPath();
     ctx.arc(width / 2, avatarY + avatarSize / 2, avatarSize / 2 + 9, 0, Math.PI * 2);
