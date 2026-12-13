@@ -1,5 +1,4 @@
-const { createCanvas } = require("canvas");
-const { shortNumber, drawCardBackground, roundRect, drawCardAvatar, drawProgressBar } = require("./cardBase");
+const { createCardSurface, shortNumber, drawCardBackground, roundRect, drawCardAvatar, drawProgressBar } = require("./cardBase");
 const { BRAND_COLORS, colorHex } = require("../brandColors");
 const { readableAccent } = require("./accentContrast");
 const { drawPixelText, fitPixelText } = require("./pixelText");
@@ -46,8 +45,7 @@ async function createProfileCardBuffer({
   const joinedText = joinedAt ? new Date(joinedAt).toISOString().slice(0, 10) : "UNKNOWN";
   const createdText = createdAt ? new Date(createdAt).toISOString().slice(0, 10) : "UNKNOWN";
 
-  const canvas = createCanvas(PROFILE_WIDTH, PROFILE_HEIGHT);
-  const ctx = canvas.getContext("2d");
+  const { canvas, ctx } = createCardSurface(PROFILE_WIDTH, PROFILE_HEIGHT);
 
   await drawCardBackground(ctx, { backgroundUrl, accent, width: PROFILE_WIDTH, height: PROFILE_HEIGHT, overlay: 0.64 });
 
