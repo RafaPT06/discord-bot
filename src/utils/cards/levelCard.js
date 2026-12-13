@@ -1,5 +1,4 @@
-const { createCanvas } = require("canvas");
-const { WIDTH, HEIGHT, shortNumber, drawCardBackground, roundRect, drawCardAvatar, drawProgressBar } = require("./cardBase");
+const { createCardSurface, WIDTH, HEIGHT, shortNumber, drawCardBackground, roundRect, drawCardAvatar, drawProgressBar } = require("./cardBase");
 const { BRAND_COLORS, colorHex } = require("../brandColors");
 const { readableAccent } = require("./accentContrast");
 const { drawPixelText, fitPixelText } = require("./pixelText");
@@ -32,8 +31,7 @@ async function createLevelCardBuffer({
   const percent = Math.floor((safeCurrentXp / safeNeededXp) * 100);
   const isLevelUpCard = Boolean(title);
 
-  const canvas = createCanvas(WIDTH, HEIGHT);
-  const ctx = canvas.getContext("2d");
+  const { canvas, ctx } = createCardSurface(WIDTH, HEIGHT);
 
   await drawCardBackground(ctx, { backgroundUrl, accent, width: WIDTH, height: HEIGHT, overlay: 0.62 });
 
