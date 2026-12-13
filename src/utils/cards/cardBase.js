@@ -205,7 +205,7 @@ function drawProgressBar(ctx, x, y, w, h, percent, accent) {
   }
 }
 
-async function drawCardBackground(ctx, { backgroundUrl, accent, width = WIDTH, height = HEIGHT, overlay = 0.62, shapes = true }) {
+async function drawCardBackground(ctx, { backgroundUrl, accent, width = WIDTH, height = HEIGHT, overlay = 0.62, shapes = true, fallback = drawDefaultBackground }) {
   let loaded = false;
   if (backgroundUrl) {
     try {
@@ -219,16 +219,16 @@ async function drawCardBackground(ctx, { backgroundUrl, accent, width = WIDTH, h
       loaded = true;
     } catch {}
   }
-  if (!loaded) drawDefaultBackground(ctx, accent, width, height);
+  if (!loaded) fallback(ctx, accent, width, height);
   if (shapes) drawAccentShapes(ctx, accent, width, height);
 }
 
-async function drawCardAvatar(ctx, { avatarUrl, x, y, size, label }) {
+async function drawCardAvatar(ctx, { avatarUrl, x, y, size, label, fallback = drawAvatarFallback }) {
   try {
     const avatar = await imageFromUrl(avatarUrl);
     drawCircularImage(ctx, avatar, x, y, size);
   } catch {
-    drawAvatarFallback(ctx, x, y, size, label);
+    fallback(ctx, x, y, size, label);
   }
 }
 
