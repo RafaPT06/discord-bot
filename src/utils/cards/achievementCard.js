@@ -30,7 +30,7 @@ async function createAchievementCardBuffer({ username, displayName, avatarUrl, a
   const descSize = fitPixelText(safeDescription, 700, 5, 3);
   drawPixelText(ctx, safeDescription, 645, 325, descSize, "#ffffff", "center", 0.75);
 
-  await drawPixelEmojiText(ctx, safeName, 187, 385, { maxWidth: 260, startSize: 4, minSize: 3, align: "center", alpha: 0.9 });
+  await drawPixelEmojiText(ctx, safeName, 187, 385, { adaptive: true, maxLines: 2, maxWidth: 260, startSize: 4, minSize: 3, align: "center", alpha: 0.9 });
 
   return canvas.toBuffer("image/png");
 }
