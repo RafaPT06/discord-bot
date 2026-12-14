@@ -34,7 +34,7 @@ function splitPixelEmojiRuns(value) {
   }
 
   if (textRun) runs.push({ type: "text", value: textRun });
-  return runs;
+  return runs.filter(run => run.type === "emoji" || /[A-Z0-9#/:._\-!?%()@' >]/i.test(run.value.trim().normalize("NFD")));
 }
 
 function emojiAssetName(value) {
@@ -117,7 +117,14 @@ async function drawPixelEmojiText(ctx, value, x, y, options = {}) {
         ctx.drawImage(image, cursor, y, emojiSize, emojiSize);
         ctx.restore();
       } else {
-        drawPixelText(ctx, "?", cursor, y, size, color, "left", alpha);
+        // Missing remote assets must not turn display names into question marks.
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = color;
+        ctx.font = `${emojiSize}px "Noto Color Emoji", "DejaVu Sans", sans-serif`;
+        ctx.textBaseline = "top";
+        ctx.fillText(run.value, cursor, y, emojiSize);
+        ctx.restore();
       }
       cursor += emojiSize + size;
     } else {
