@@ -61,15 +61,15 @@ async function createProfileCardBuffer({
 
   drawPixelText(ctx, "PROFILE", 240, 390, 5, readableAccent(accent), "center");
 
-  await drawPixelEmojiText(ctx, safeName, 240, 440, { maxWidth: 240, startSize: 5, minSize: 3, align: "center" });
+  await drawPixelEmojiText(ctx, safeName, 240, 440, { adaptive: true, maxLines: 2, maxWidth: 240, startSize: 5, minSize: 3, align: "center" });
 
   if (discriminator && discriminator !== "0") {
-    drawPixelText(ctx, `#${discriminator}`, 240, 480, 3, "#ffffff", "center", 0.45);
+    drawPixelText(ctx, `#${discriminator}`, 240, 495, 3, "#ffffff", "center", 0.45);
   }
 
   drawPixelText(ctx, "USER PROFILE", 450, 115, 6, "#ffffff", "left", 0.95);
 
-  await drawPixelEmojiText(ctx, safeName, 450, 175, { maxWidth: 610, startSize: 7, minSize: 4, align: "left" });
+  await drawPixelEmojiText(ctx, safeName, 450, 175, { adaptive: true, maxLines: 2, maxWidth: 610, startSize: 7, minSize: 4, align: "left" });
 
   const stats = [
     ["RANK", "#" + safeRank], ["LEVEL", String(safeLevel)], ["COMMANDS", shortNumber(safeCommandCount)],
