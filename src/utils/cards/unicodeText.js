@@ -87,6 +87,31 @@ function fitPixelEmojiText(value, maxWidth, startSize, minSize = 3) {
   return Math.min(size, maxWidth / Math.max(1, measurePixelEmojiText(value, 1)));
 }
 
+function layoutPixelEmojiText(value, maxWidth, startSize, minSize = 3, maxLines = 1) {
+  const text = String(value || "UNKNOWN");
+  let size = Math.max(startSize, minSize);
+  while (size > minSize && measurePixelEmojiText(text, size) > maxWidth) {
+    size = Math.max(minSize, size - 1);
+  }
+  if (measurePixelEmojiText(text, size) <= maxWidth) return { size, lines: [text] };
+  const remaining = splitGraphemes(text);
+  const lines = [];
+  for (let i = 0; i < maxLines && remaining.length; i++) {
+    let line = "";
+    while (remaining.length && measurePixelEmojiText(line + remaining[0], size) <= maxWidth) {
+      line += remaining.shift();
+    }
+    if (i === maxLines - 1 && remaining.length) {
+      const suffix = "...";
+      const parts = splitGraphemes(line);
+      while (parts.length && measurePixelEmojiText(parts.join("") + suffix, size) > maxWidth) parts.pop();
+      line = measurePixelEmojiText(suffix, size) <= maxWidth ? parts.join("") + suffix : "";
+    }
+    lines.push(line);
+  }
+  return { size, lines };
+}
+
 async function drawPixelEmojiText(ctx, value, x, y, options = {}) {
   const {
     maxWidth = Number.POSITIVE_INFINITY,
@@ -95,9 +120,22 @@ async function drawPixelEmojiText(ctx, value, x, y, options = {}) {
     color = "#ffffff",
     align = "left",
     alpha = 1,
+    maxLines = 1,
+    adaptive = false,
   } = options;
 
   const text = String(value || "UNKNOWN");
+  if (adaptive) {
+    const layout = layoutPixelEmojiText(text, maxWidth, startSize, minSize, maxLines);
+    const results = [];
+    for (const [index, line] of layout.lines.entries()) {
+      if (!line) continue;
+      results.push(await drawPixelEmojiText(ctx, line, x, y + index * 8 * layout.size, {
+        maxWidth, startSize: layout.size, minSize: layout.size, color, align, alpha,
+      }));
+    }
+    return { width: Math.max(0, ...results.map(result => result.width)), size: layout.size, lines: layout.lines };
+  }
   const size = fitPixelEmojiText(text, maxWidth, startSize, minSize);
   const runs = splitPixelEmojiRuns(text);
   const width = measurePixelEmojiText(text, size);
@@ -139,6 +177,7 @@ async function drawPixelEmojiText(ctx, value, x, y, options = {}) {
 
 module.exports = {
   splitGraphemes,
+  layoutPixelEmojiText,
   measurePixelEmojiText,
   fitPixelEmojiText,
   drawPixelEmojiText,
