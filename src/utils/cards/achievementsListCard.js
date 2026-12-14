@@ -29,8 +29,8 @@ async function createAchievementsListCardBuffer({
 
   await drawCardAvatar(ctx, { avatarUrl, x: 90, y: 105, size: 170, label: safeName });
 
-  await drawPixelEmojiText(ctx, safeName, 175, 305, { maxWidth: 260, startSize: 5, minSize: 3, align: "center" });
-  drawPixelText(ctx, `${list.length} UNLOCKED`, 175, 355, 4, readableAccent(accent), "center");
+  await drawPixelEmojiText(ctx, safeName, 175, 305, { adaptive: true, maxLines: 2, maxWidth: 260, startSize: 5, minSize: 3, align: "center" });
+  drawPixelText(ctx, `${list.length} UNLOCKED`, 175, 365, 4, readableAccent(accent), "center");
 
   drawPixelText(ctx, "ACHIEVEMENTS", 705, 105, 7, "#ffffff", "center");
   drawPixelText(ctx, "UNLOCKED ONLY", 705, 160, 4, "#ffffff", "center", 0.65);
