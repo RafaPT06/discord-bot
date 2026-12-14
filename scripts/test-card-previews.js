@@ -18,12 +18,20 @@ const { normalizeText, measurePixelText, fitPixelText } = require("../src/utils/
 const longName = "Professional Meower 🐈 🐈 🐈 🐈 🐈";
 assert.equal(normalizeText(longName), "PROFESSIONAL MEOWER");
 assert.ok(measurePixelText(longName, fitPixelText(longName, 260, 4, 3)) <= 260.000001);
-const { measurePixelEmojiText, fitPixelEmojiText } = require("../src/utils/cards/unicodeText");
+const { measurePixelEmojiText, fitPixelEmojiText, layoutPixelEmojiText } = require("../src/utils/cards/unicodeText");
 for (const name of [longName, "🐈".repeat(32), "A".repeat(80), "Casey ❤️"]) {
   for (const width of [100, 260, 430, 720]) {
     assert.ok(measurePixelEmojiText(name, fitPixelEmojiText(name, width, 6, 4)) <= width + 0.000001);
   }
 }
+for (const name of [longName, "🐈".repeat(32), "A".repeat(80), "👩‍💻".repeat(32)]) {
+  const layout = layoutPixelEmojiText(name, 100, 6, 4, 2);
+  assert.equal(layout.size, 4);
+  assert.equal(layout.lines.length, 2);
+  assert.ok(layout.lines.every(line => measurePixelEmojiText(line, layout.size) <= 100));
+  assert.ok(layout.lines[1].endsWith("..."));
+}
+assert.deepEqual(layoutPixelEmojiText("Casey ❤️", 720, 6, 4, 2), { size: 6, lines: ["Casey ❤️"] });
 const sample = { username: "preview", displayName: longName, guildName: "Meowz", rank: 2, level: 12, previousLevel: 11, currentXp: 350, neededXp: 500, totalXp: 4500, memberNumber: 42, achievementName: "First Steps", description: "Earn your first level", achievements: [{ name: "First Steps", description: "Earn your first level" }], entries: [{ displayName: longName, level: 12, totalXp: 4500 }], messages: 200, commandsUsed: 30, levelsGained: 12, xpToday: 100, xpWeek: 700, achievementsUnlocked: 1, achievementsTotal: 10, prestige: 0 };
 async function main() {
   const fixture = createCanvas(96, 96);
