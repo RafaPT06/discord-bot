@@ -51,8 +51,8 @@ async function createStatsCardBuffer({
 
   await drawCardAvatar(ctx, { avatarUrl, x: 90, y: 105, size: 175, label: safeName });
 
-  await drawPixelEmojiText(ctx, safeName, 177, 310, { maxWidth: 270, startSize: 5, minSize: 3, align: "center" });
-  drawPixelText(ctx, `RANK #${rank || "-"}`, 177, 360, 4, "#ffffff", "center", 0.70);
+  await drawPixelEmojiText(ctx, safeName, 177, 310, { adaptive: true, maxLines: 2, maxWidth: 270, startSize: 5, minSize: 3, align: "center" });
+  drawPixelText(ctx, `RANK #${rank || "-"}`, 177, 370, 4, "#ffffff", "center", 0.70);
   drawPixelText(ctx, `LEVEL ${Number(level || 0)}`, 177, 405, 4, readableAccent(accent), "center");
 
   drawPixelText(ctx, "USER STATS", 700, 105, 7, "#ffffff", "center");
