@@ -1,16 +1,8 @@
-const express = require('express');
+const { tokenAllowed } = require('./apiAuth');
 const { ChannelType } = require('discord.js');
 const { getSettings, setSettings, disable } = require('../services/starboard');
 
-let installed = false;
-let listenPatched = false;
-let activeClient = null;
 
-function tokenAllowed(req) {
-  const token = process.env.BOT_API_TOKEN || null;
-  if (!token) return true;
-  return req.headers.authorization === `Bearer ${token}`;
-}
 
 function normalizeThreshold(value) {
   const threshold = Number(value ?? 3);
@@ -49,7 +41,7 @@ async function resolveGuild(req, res) {
     return null;
   }
 
-  const guild = activeClient?.guilds?.cache?.get(String(req.params.guildId || ''));
+  const guild = req.app.locals.meowzClient?.guilds?.cache?.get(String(req.params.guildId || ''));
   if (!guild) {
     res.status(404).json({ ok: false, error: 'Guild not found.' });
     return null;
@@ -109,36 +101,13 @@ async function updateStarboardSettings(req, res) {
   }
 }
 
-function patchExpressListen(client) {
-  activeClient = client;
-  if (listenPatched) return;
-  listenPatched = true;
-
-  const originalListen = express.application.listen;
-  express.application.listen = function meowzListenWithStarboardDashboard(...args) {
-    if (!this.locals.meowzStarboardDashboardRoutes) {
-      this.locals.meowzStarboardDashboardRoutes = true;
-      this.get('/api/guilds/:guildId/starboard', getStarboardSettings);
-      this.put('/api/guilds/:guildId/starboard', updateStarboardSettings);
-    }
-    return originalListen.apply(this, args);
-  };
-}
-
-function install() {
-  if (installed) return;
-  installed = true;
-
-  const api = require('./api');
-  const originalStartBotApi = api.startBotApi;
-  api.startBotApi = function startBotApiWithStarboardDashboard(client) {
-    patchExpressListen(client);
-    return originalStartBotApi(client);
-  };
+function registerRoutes(app) {
+  app.get('/api/guilds/:guildId/starboard', getStarboardSettings);
+  app.put('/api/guilds/:guildId/starboard', updateStarboardSettings);
 }
 
 module.exports = {
-  install,
+  registerRoutes,
   normalizeEmoji,
   normalizeSettings,
   normalizeThreshold,

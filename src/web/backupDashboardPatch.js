@@ -1,4 +1,4 @@
-const express = require('express');
+const { tokenAllowed } = require('./apiAuth');
 const { ChannelType } = require('discord.js');
 const {
   getBackupStatus,
@@ -6,15 +6,7 @@ const {
   runBackupNow,
 } = require('../services/backupScheduler');
 
-let installed = false;
-let listenPatched = false;
-let activeClient = null;
 
-function tokenAllowed(req) {
-  const token = process.env.BOT_API_TOKEN || null;
-  if (!token) return true;
-  return req.headers.authorization === `Bearer ${token}`;
-}
 
 async function resolveGuild(req, res) {
   if (!tokenAllowed(req)) {
@@ -22,7 +14,7 @@ async function resolveGuild(req, res) {
     return null;
   }
 
-  const guild = activeClient?.guilds?.cache?.get(String(req.params.guildId || ''));
+  const guild = req.app.locals.meowzClient?.guilds?.cache?.get(String(req.params.guildId || ''));
   if (!guild) {
     res.status(404).json({ ok: false, error: 'Guild not found.' });
     return null;
@@ -89,7 +81,7 @@ async function runBackup(req, res) {
     const guild = await resolveGuild(req, res);
     if (!guild) return;
 
-    const status = await runBackupNow(activeClient, guild.id, 'dashboard-manual');
+    const status = await runBackupNow(req.app.locals.meowzClient, guild.id, 'dashboard-manual');
     return res.json({
       ok: true,
       guildId: guild.id,
@@ -102,33 +94,10 @@ async function runBackup(req, res) {
   }
 }
 
-function patchExpressListen(client) {
-  activeClient = client;
-  if (listenPatched) return;
-  listenPatched = true;
-
-  const originalListen = express.application.listen;
-  express.application.listen = function meowzListenWithBackupDashboard(...args) {
-    if (!this.locals.meowzBackupDashboardRoutes) {
-      this.locals.meowzBackupDashboardRoutes = true;
-      this.get('/api/guilds/:guildId/backups', getBackups);
-      this.put('/api/guilds/:guildId/backups', updateBackups);
-      this.post('/api/guilds/:guildId/backups/run', runBackup);
-    }
-    return originalListen.apply(this, args);
-  };
+function registerRoutes(app) {
+  app.get('/api/guilds/:guildId/backups', getBackups);
+  app.put('/api/guilds/:guildId/backups', updateBackups);
+  app.post('/api/guilds/:guildId/backups/run', runBackup);
 }
 
-function install() {
-  if (installed) return;
-  installed = true;
-
-  const api = require('./api');
-  const originalStartBotApi = api.startBotApi;
-  api.startBotApi = function startBotApiWithBackupDashboard(client) {
-    patchExpressListen(client);
-    return originalStartBotApi(client);
-  };
-}
-
-module.exports = { install, validateBackupChannel };
+module.exports = { registerRoutes, validateBackupChannel };
