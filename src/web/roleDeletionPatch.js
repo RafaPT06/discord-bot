@@ -1,12 +1,8 @@
 const { canManageRole } = require('./rolePermissions');
 const { tokenAllowed } = require('./apiAuth');
-const express = require('express');
 const { PermissionFlagsBits } = require('discord.js');
 const { listLevelRewards, deleteLevelReward } = require('../services/leveling');
 
-let installed = false;
-let listenPatched = false;
-let activeClient = null;
 
 
 function normalizeRoleId(value) {
@@ -36,7 +32,7 @@ async function deleteDashboardRole(req, res) {
   if (!tokenAllowed(req)) return res.status(401).json({ ok: false, error: 'Unauthorized' });
 
   try {
-    const guild = activeClient?.guilds?.cache?.get(String(req.params.guildId || ''));
+    const guild = req.app.locals.meowzClient?.guilds?.cache?.get(String(req.params.guildId || ''));
     if (!guild) return res.status(404).json({ ok: false, error: 'Guild not found.' });
 
     const me = guild.members.me || await guild.members.fetchMe().catch(() => null);
@@ -104,31 +100,8 @@ async function deleteDashboardRole(req, res) {
   }
 }
 
-function patchExpressListen(client) {
-  activeClient = client;
-  if (listenPatched) return;
-  listenPatched = true;
-
-  const originalListen = express.application.listen;
-  express.application.listen = function meowzListenWithRoleDeletion(...args) {
-    if (!this.locals.meowzRoleDeletionRoute) {
-      this.locals.meowzRoleDeletionRoute = true;
-      this.delete('/api/guilds/:guildId/roles/:roleId', deleteDashboardRole);
-    }
-    return originalListen.apply(this, args);
-  };
+function registerRoutes(app) {
+  app.delete('/api/guilds/:guildId/roles/:roleId', deleteDashboardRole);
 }
 
-function install() {
-  if (installed) return;
-  installed = true;
-
-  const api = require('./api');
-  const originalStartBotApi = api.startBotApi;
-  api.startBotApi = function startBotApiWithRoleDeletion(client) {
-    patchExpressListen(client);
-    return originalStartBotApi(client);
-  };
-}
-
-module.exports = { install };
+module.exports = { registerRoutes };

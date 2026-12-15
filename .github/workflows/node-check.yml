@@ -41,6 +41,11 @@ jobs:
       - name: Validate JavaScript syntax
         run: |
           node --check index.js
+          node --check src/web/api.js
+          node --check src/web/apiAuth.js
+          node --check src/web/rolePermissions.js
+          node --check scripts/test-api-auth.js
+          node --check scripts/test-api-route-registration.js
           node --check src/commands/roblox_friends.js
           node --check src/services/dashboardEvents.js
           node --check src/services/mediaLinkSafety.js
@@ -59,6 +64,11 @@ jobs:
           node --check src/services/musicOnlineProvider.js
           node --check src/services/serverLayoutRestorePreflight.js
           node --check scripts/test-server-layout-restore-preflight.js
+
+      - name: Test API authentication and route registration
+        run: |
+          node scripts/test-api-auth.js
+          node scripts/test-api-route-registration.js
 
       - name: Test media link moderation
         run: npm run test:links

@@ -1,4 +1,10 @@
 const { requireToken } = require('./apiAuth');
+const { registerRoutes: registerRoleCreationRoutes } = require('./roleCreationPatch');
+const { registerRoutes: registerRoleDeletionRoutes } = require('./roleDeletionPatch');
+const { registerRoutes: registerDashboardRoleListRoutes } = require('./dashboardRoleListPatch');
+const { registerRoutes: registerStarboardDashboardRoutes } = require('./starboardDashboardPatch');
+const { registerRoutes: registerBackupDashboardRoutes } = require('./backupDashboardPatch');
+const { registerRoutes: registerServerLayoutDashboardRoutes } = require('./serverLayoutDashboardPatch');
 const express = require('express');
 const { ChannelType, PermissionFlagsBits } = require('discord.js');
 const { listEditImageAccessUsers, addEditImageAccessUser, removeEditImageAccessUser } = require('../services/editImageAccess');
@@ -365,6 +371,7 @@ function startBotApi(client) {
   started = true;
 
   const app = express();
+  app.locals.meowzClient = client;
   const port = Number(process.env.PORT || process.env.BOT_API_PORT || 3001);
 
   app.use(express.json());
@@ -1001,6 +1008,13 @@ function startBotApi(client) {
       updatedAt: new Date().toISOString(),
     });
   });
+
+  registerRoleCreationRoutes(app);
+  registerRoleDeletionRoutes(app);
+  registerDashboardRoleListRoutes(app);
+  registerStarboardDashboardRoutes(app);
+  registerBackupDashboardRoutes(app);
+  registerServerLayoutDashboardRoutes(app);
 
   app.listen(port, '0.0.0.0', () => {
     console.log(`Bot API running on port ${port}`);

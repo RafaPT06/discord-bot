@@ -1,5 +1,4 @@
 const { tokenAllowed } = require('./apiAuth');
-const express = require('express');
 const music = require('../services/musicPlayback');
 const { listVoiceChannels, currentVoiceState, joinSelectedChannel, disconnectVoice } = require('../services/musicVoiceControl');
 const { preflightRestore } = require('../services/serverLayoutRestorePreflight');
@@ -11,9 +10,6 @@ const {
   diffLayoutSnapshot,
 } = require('../services/serverLayout');
 
-let installed = false;
-let listenPatched = false;
-let activeClient = null;
 
 
 async function resolveGuild(req, res) {
@@ -21,7 +17,7 @@ async function resolveGuild(req, res) {
     res.status(401).json({ ok: false, error: 'Unauthorized' });
     return null;
   }
-  const guild = activeClient?.guilds?.cache?.get(String(req.params.guildId || ''));
+  const guild = req.app.locals.meowzClient?.guilds?.cache?.get(String(req.params.guildId || ''));
   if (!guild) {
     res.status(404).json({ ok: false, error: 'Guild not found.' });
     return null;
@@ -171,41 +167,20 @@ async function musicControl(req, res) {
   catch (err) { return res.status(err.statusCode || 500).json({ ok: false, error: err.message }); }
 }
 
-function patchExpressListen(client) {
-  activeClient = client;
-  if (listenPatched) return;
-  listenPatched = true;
-  const originalListen = express.application.listen;
-  express.application.listen = function meowzListenWithServerLayoutDashboard(...args) {
-    if (!this.locals.meowzServerLayoutRoutes) {
-      this.locals.meowzServerLayoutRoutes = true;
-      this.get('/api/guilds/:guildId/music/player/search', musicSearch);
-      this.get('/api/guilds/:guildId/music/player', musicState);
-      this.post('/api/guilds/:guildId/music/player/queue', musicEnqueue);
-      this.post('/api/guilds/:guildId/music/player/control', musicControl);
-      this.get('/api/guilds/:guildId/music/voice', getVoiceChannels);
-      this.post('/api/guilds/:guildId/music/voice/join', joinVoice);
-      this.post('/api/guilds/:guildId/music/voice/leave', leaveVoice);
-      this.get('/api/guilds/:guildId/layout', getLayout);
-      this.get('/api/guilds/:guildId/layout/snapshots', listSnapshots);
-      this.post('/api/guilds/:guildId/layout/snapshots', createSnapshot);
-      this.get('/api/guilds/:guildId/layout/snapshots/:snapshotId', getSnapshot);
-      this.get('/api/guilds/:guildId/layout/snapshots/:snapshotId/diff', getSnapshotDiff);
-      this.get('/api/guilds/:guildId/layout/snapshots/:snapshotId/restore-preflight', getRestorePreflight);
-    }
-    return originalListen.apply(this, args);
-  };
+function registerRoutes(app) {
+  app.get('/api/guilds/:guildId/music/player/search', musicSearch);
+  app.get('/api/guilds/:guildId/music/player', musicState);
+  app.post('/api/guilds/:guildId/music/player/queue', musicEnqueue);
+  app.post('/api/guilds/:guildId/music/player/control', musicControl);
+  app.get('/api/guilds/:guildId/music/voice', getVoiceChannels);
+  app.post('/api/guilds/:guildId/music/voice/join', joinVoice);
+  app.post('/api/guilds/:guildId/music/voice/leave', leaveVoice);
+  app.get('/api/guilds/:guildId/layout', getLayout);
+  app.get('/api/guilds/:guildId/layout/snapshots', listSnapshots);
+  app.post('/api/guilds/:guildId/layout/snapshots', createSnapshot);
+  app.get('/api/guilds/:guildId/layout/snapshots/:snapshotId', getSnapshot);
+  app.get('/api/guilds/:guildId/layout/snapshots/:snapshotId/diff', getSnapshotDiff);
+  app.get('/api/guilds/:guildId/layout/snapshots/:snapshotId/restore-preflight', getRestorePreflight);
 }
 
-function install() {
-  if (installed) return;
-  installed = true;
-  const api = require('./api');
-  const originalStartBotApi = api.startBotApi;
-  api.startBotApi = function startBotApiWithServerLayout(client) {
-    patchExpressListen(client);
-    return originalStartBotApi(client);
-  };
-}
-
-module.exports = { install };
+module.exports = { registerRoutes };

@@ -1,12 +1,8 @@
 const { canManageRole } = require('./rolePermissions');
 const { tokenAllowed } = require('./apiAuth');
-const express = require('express');
 const { PermissionFlagsBits } = require('discord.js');
 const { getDashboardRoleRecord, trackDashboardRole } = require('../services/dashboardRoles');
 
-let installed = false;
-let listenPatched = false;
-let activeClient = null;
 
 function normalizeRoleName(value) {
   const name = String(value || '')
@@ -50,7 +46,7 @@ async function createDashboardRole(req, res) {
   if (!tokenAllowed(req)) return res.status(401).json({ ok: false, error: 'Unauthorized' });
 
   try {
-    const client = activeClient;
+    const client = req.app.locals.meowzClient;
     const guild = client?.guilds?.cache?.get(String(req.params.guildId || ''));
     if (!guild) return res.status(404).json({ ok: false, error: 'Guild not found.' });
 
@@ -112,31 +108,8 @@ async function createDashboardRole(req, res) {
   }
 }
 
-function patchExpressListen(client) {
-  activeClient = client;
-  if (listenPatched) return;
-  listenPatched = true;
-
-  const originalListen = express.application.listen;
-  express.application.listen = function meowzListenWithRoleCreation(...args) {
-    if (!this.locals.meowzRoleCreationRoute) {
-      this.locals.meowzRoleCreationRoute = true;
-      this.post('/api/guilds/:guildId/roles', createDashboardRole);
-    }
-    return originalListen.apply(this, args);
-  };
+function registerRoutes(app) {
+  app.post('/api/guilds/:guildId/roles', createDashboardRole);
 }
 
-function install() {
-  if (installed) return;
-  installed = true;
-
-  const api = require('./api');
-  const originalStartBotApi = api.startBotApi;
-  api.startBotApi = function startBotApiWithRoleCreation(client) {
-    patchExpressListen(client);
-    return originalStartBotApi(client);
-  };
-}
-
-module.exports = { install };
+module.exports = { registerRoutes };

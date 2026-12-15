@@ -1,15 +1,11 @@
 const { canManageRole } = require('./rolePermissions');
 const { tokenAllowed } = require('./apiAuth');
-const express = require('express');
 const {
   backfillDashboardRolesFromAuditLog,
   listDashboardRoleRecords,
   pruneDashboardRoleRecords,
 } = require('../services/dashboardRoles');
 
-let installed = false;
-let listenPatched = false;
-let activeClient = null;
 
 
 function rolePayload(guild, role, record) {
@@ -30,11 +26,11 @@ function rolePayload(guild, role, record) {
 async function listDashboardRoles(req, res) {
   if (!tokenAllowed(req)) return res.status(401).json({ ok: false, error: 'Unauthorized' });
   try {
-    const guild = activeClient?.guilds?.cache?.get(String(req.params.guildId || ''));
+    const guild = req.app.locals.meowzClient?.guilds?.cache?.get(String(req.params.guildId || ''));
     if (!guild) return res.status(404).json({ ok: false, error: 'Guild not found.' });
 
     try { await guild.roles.fetch(); } catch {}
-    await backfillDashboardRolesFromAuditLog(guild, activeClient?.user?.id);
+    await backfillDashboardRolesFromAuditLog(guild, req.app.locals.meowzClient?.user?.id);
 
     const records = await listDashboardRoleRecords(guild.id);
     const existingIds = [...guild.roles.cache.keys()];
@@ -64,29 +60,8 @@ async function listDashboardRoles(req, res) {
   }
 }
 
-function patchExpressListen(client) {
-  activeClient = client;
-  if (listenPatched) return;
-  listenPatched = true;
-  const originalListen = express.application.listen;
-  express.application.listen = function meowzListenWithDashboardRoleList(...args) {
-    if (!this.locals.meowzDashboardRoleListRoute) {
-      this.locals.meowzDashboardRoleListRoute = true;
-      this.get('/api/guilds/:guildId/dashboard-roles', listDashboardRoles);
-    }
-    return originalListen.apply(this, args);
-  };
+function registerRoutes(app) {
+  app.get('/api/guilds/:guildId/dashboard-roles', listDashboardRoles);
 }
 
-function install() {
-  if (installed) return;
-  installed = true;
-  const api = require('./api');
-  const originalStartBotApi = api.startBotApi;
-  api.startBotApi = function startBotApiWithDashboardRoleList(client) {
-    patchExpressListen(client);
-    return originalStartBotApi(client);
-  };
-}
-
-module.exports = { install };
+module.exports = { registerRoutes };
