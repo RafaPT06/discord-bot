@@ -1,4 +1,5 @@
-const { tokenAllowed } = require('./apiAuth');
+const { requireToken } = require('./apiAuth');
+const { resolveGuild } = require('./guildContext');
 const { ChannelType } = require('discord.js');
 const { getSettings, setSettings, disable } = require('../services/starboard');
 
@@ -35,23 +36,10 @@ function normalizeSettings(settings = null) {
   };
 }
 
-async function resolveGuild(req, res) {
-  if (!tokenAllowed(req)) {
-    res.status(401).json({ ok: false, error: 'Unauthorized' });
-    return null;
-  }
-
-  const guild = req.app.locals.meowzClient?.guilds?.cache?.get(String(req.params.guildId || ''));
-  if (!guild) {
-    res.status(404).json({ ok: false, error: 'Guild not found.' });
-    return null;
-  }
-  return guild;
-}
 
 async function getStarboardSettings(req, res) {
   try {
-    const guild = await resolveGuild(req, res);
+    const guild = resolveGuild(req, res);
     if (!guild) return;
     const settings = normalizeSettings(await getSettings(guild.id));
     return res.json({ ok: true, guildId: guild.id, settings, updatedAt: new Date().toISOString() });
@@ -62,7 +50,7 @@ async function getStarboardSettings(req, res) {
 
 async function updateStarboardSettings(req, res) {
   try {
-    const guild = await resolveGuild(req, res);
+    const guild = resolveGuild(req, res);
     if (!guild) return;
 
     const enabled = Boolean(req.body?.enabled);
@@ -102,8 +90,8 @@ async function updateStarboardSettings(req, res) {
 }
 
 function registerRoutes(app) {
-  app.get('/api/guilds/:guildId/starboard', getStarboardSettings);
-  app.put('/api/guilds/:guildId/starboard', updateStarboardSettings);
+  app.get('/api/guilds/:guildId/starboard', requireToken, getStarboardSettings);
+  app.put('/api/guilds/:guildId/starboard', requireToken, updateStarboardSettings);
 }
 
 module.exports = {

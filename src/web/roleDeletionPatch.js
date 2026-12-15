@@ -1,5 +1,6 @@
-const { canManageRole } = require('./rolePermissions');
-const { tokenAllowed } = require('./apiAuth');
+const { serializeRole } = require('./rolePermissions');
+const { requireToken } = require('./apiAuth');
+const { resolveGuild } = require('./guildContext');
 const { PermissionFlagsBits } = require('discord.js');
 const { listLevelRewards, deleteLevelReward } = require('../services/leveling');
 
@@ -15,25 +16,13 @@ function normalizeRoleId(value) {
   return roleId;
 }
 
-function rolePayload(guild, role) {
-  const editable = canManageRole(guild, role);
-
-  return {
-    id: role.id,
-    name: role.name,
-    color: role.hexColor || null,
-    position: role.position || 0,
-    managed: Boolean(role.managed),
-    editable,
-  };
-}
+const rolePayload = serializeRole;
 
 async function deleteDashboardRole(req, res) {
-  if (!tokenAllowed(req)) return res.status(401).json({ ok: false, error: 'Unauthorized' });
 
   try {
-    const guild = req.app.locals.meowzClient?.guilds?.cache?.get(String(req.params.guildId || ''));
-    if (!guild) return res.status(404).json({ ok: false, error: 'Guild not found.' });
+    const guild = resolveGuild(req, res);
+    if (!guild) return;
 
     const me = guild.members.me || await guild.members.fetchMe().catch(() => null);
     if (!me?.permissions?.has(PermissionFlagsBits.ManageRoles)) {
@@ -101,7 +90,7 @@ async function deleteDashboardRole(req, res) {
 }
 
 function registerRoutes(app) {
-  app.delete('/api/guilds/:guildId/roles/:roleId', deleteDashboardRole);
+  app.delete('/api/guilds/:guildId/roles/:roleId', requireToken, deleteDashboardRole);
 }
 
 module.exports = { registerRoutes };
