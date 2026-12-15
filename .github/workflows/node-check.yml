@@ -44,6 +44,10 @@ jobs:
           node --check src/web/api.js
           node --check src/web/apiAuth.js
           node --check src/web/guildContext.js
+          node --check src/web/avatarTrackerRoutes.js
+          node --check src/db/avatarTrackers.js
+          node --check src/services/avatarTracker.js
+          node --check scripts/test-avatar-tracker-store.js
           node --check scripts/test-guild-context.js
           node --check src/web/rolePermissions.js
           node --check scripts/test-api-auth.js
@@ -72,6 +76,7 @@ jobs:
           node scripts/test-api-auth.js
           node scripts/test-api-route-registration.js
           node scripts/test-guild-context.js
+          node scripts/test-avatar-tracker-store.js
 
       - name: Test media link moderation
         run: npm run test:links

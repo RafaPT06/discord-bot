@@ -1,5 +1,5 @@
 const { EmbedBuilder, AttachmentBuilder } = require('discord.js');
-const { pool } = require('../db/pool');
+const trackerStore = require('../db/avatarTrackers');
 const { request } = require('undici');
 
 const INTERVAL_MS = 300_000;
@@ -59,7 +59,7 @@ async function tick(client) {
   if (running) return;
   running = true;
   try {
-    const { rows } = await pool.query('SELECT * FROM roblox_avatar_trackers WHERE enabled=TRUE');
+    const rows = await trackerStore.listEnabledTrackers();
     const cache = new Map();
     for (const row of rows) {
       try {
@@ -70,13 +70,13 @@ async function tick(client) {
         const previous = row.avatar_snapshot ? JSON.stringify(canonical(row.avatar_snapshot)) : null;
         if (!previous) {
           const image = await getThumbnailBuffer(id).catch(() => null);
-          await pool.query('UPDATE roblox_avatar_trackers SET avatar_snapshot=$3::jsonb, avatar_image=$4, updated_at=NOW() WHERE guild_id=$1 AND roblox_user_id=$2 AND avatar_snapshot IS NULL', [row.guild_id,id,serialized,image]);
+          await trackerStore.initializeSnapshot(row.guild_id, id, serialized, image);
           continue;
         }
         if (previous === serialized) {
           if (!row.avatar_image) {
             const image = await getThumbnailBuffer(id).catch(() => null);
-            if (image) await pool.query('UPDATE roblox_avatar_trackers SET avatar_image=$3 WHERE guild_id=$1 AND roblox_user_id=$2 AND avatar_image IS NULL', [row.guild_id,id,image]);
+            if (image) await trackerStore.initializeImage(row.guild_id, id, image);
           }
           continue;
         }
@@ -99,7 +99,7 @@ async function tick(client) {
           embed.addFields({ name: 'Avatar image', value: 'Roblox is still processing the new thumbnail.' });
         }
         await channel.send({ embeds: [embed], files, allowedMentions: { parse: [] } });
-        await pool.query('UPDATE roblox_avatar_trackers SET avatar_snapshot=$3::jsonb, avatar_image=$4, updated_at=NOW() WHERE guild_id=$1 AND roblox_user_id=$2', [row.guild_id,id,serialized,image]);
+        await trackerStore.updateSnapshot(row.guild_id, id, serialized, image);
       } catch (error) { console.error('Avatar tracker:', row.guild_id, row.roblox_user_id, error.message); }
     }
   } finally { running = false; }

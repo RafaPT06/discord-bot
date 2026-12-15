@@ -118,6 +118,27 @@ const expected = [
         "/api/guilds/:guildId/layout/snapshots/:snapshotId/restore-preflight"
       ]
     ]
+  },
+  {
+    "module": "avatarTrackerRoutes",
+    "routes": [
+      [
+        "get",
+        "/api/guilds/:guildId/avatar-trackers"
+      ],
+      [
+        "post",
+        "/api/guilds/:guildId/avatar-trackers"
+      ],
+      [
+        "patch",
+        "/api/guilds/:guildId/avatar-trackers/:userId"
+      ],
+      [
+        "delete",
+        "/api/guilds/:guildId/avatar-trackers/:userId"
+      ]
+    ]
   }
 ];
 const { requireToken } = require('../src/web/apiAuth');
