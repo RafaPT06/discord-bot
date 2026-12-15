@@ -1,3 +1,4 @@
+const { tokenAllowed } = require('./apiAuth');
 const express = require('express');
 const { PermissionFlagsBits } = require('discord.js');
 const { listLevelRewards, deleteLevelReward } = require('../services/leveling');
@@ -6,11 +7,6 @@ let installed = false;
 let listenPatched = false;
 let activeClient = null;
 
-function tokenAllowed(req) {
-  const token = process.env.BOT_API_TOKEN || null;
-  if (!token) return true;
-  return req.headers.authorization === `Bearer ${token}`;
-}
 
 function normalizeRoleId(value) {
   const roleId = String(value || '').trim();
