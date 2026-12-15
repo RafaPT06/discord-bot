@@ -1,3 +1,4 @@
+const { requireToken } = require('./apiAuth');
 const express = require('express');
 const { ChannelType, PermissionFlagsBits } = require('discord.js');
 const { listEditImageAccessUsers, addEditImageAccessUser, removeEditImageAccessUser } = require('../services/editImageAccess');
@@ -365,7 +366,6 @@ function startBotApi(client) {
 
   const app = express();
   const port = Number(process.env.PORT || process.env.BOT_API_PORT || 3001);
-  const apiToken = process.env.BOT_API_TOKEN || null;
 
   app.use(express.json());
 
@@ -377,14 +377,6 @@ function startBotApi(client) {
     return next();
   });
 
-  function requireToken(req, res, next) {
-    if (!apiToken) return next();
-    const auth = req.headers.authorization || '';
-    if (auth !== `Bearer ${apiToken}`) {
-      return res.status(401).json({ ok: false, error: 'Unauthorized' });
-    }
-    return next();
-  }
 
   app.get('/', (_req, res) => {
     res.json({ ok: true, service: `${client.user?.username || 'Discord Bot'} API` });
