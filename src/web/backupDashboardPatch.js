@@ -1,3 +1,4 @@
+const { tokenAllowed } = require('./apiAuth');
 const express = require('express');
 const { ChannelType } = require('discord.js');
 const {
@@ -10,11 +11,6 @@ let installed = false;
 let listenPatched = false;
 let activeClient = null;
 
-function tokenAllowed(req) {
-  const token = process.env.BOT_API_TOKEN || null;
-  if (!token) return true;
-  return req.headers.authorization === `Bearer ${token}`;
-}
 
 async function resolveGuild(req, res) {
   if (!tokenAllowed(req)) {
