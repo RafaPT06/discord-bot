@@ -20,7 +20,7 @@ jobs:
         with:
           node-version: 24
       - name: Install Canvas system dependencies
-        run: sudo apt-get update && sudo apt-get install -y libcairo2-dev libpango1.0-dev libjpeg-dev libgif-dev librsvg2-dev fonts-dejavu-core
+        run: sudo apt-get update && sudo apt-get install -y libcairo2-dev libpango1.0-dev libjpeg-dev libgif-dev librsvg2-dev fonts-dejavu-core fonts-noto-color-emoji
       - run: npm ci
       - run: node scripts/test-card-previews.js
       - uses: actions/upload-artifact@v4

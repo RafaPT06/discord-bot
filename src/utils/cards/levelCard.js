@@ -1,5 +1,4 @@
-const { createCanvas } = require("canvas");
-const { WIDTH, HEIGHT, shortNumber, imageFromUrl, drawDefaultBackground, drawAccentShapes, roundRect, drawCircularImage, drawAvatarFallback, drawProgressBar } = require("./cardBase");
+const { createCardSurface, WIDTH, HEIGHT, shortNumber, drawCardBackground, roundRect, drawCardAvatar, drawProgressBar } = require("./cardBase");
 const { BRAND_COLORS, colorHex } = require("../brandColors");
 const { readableAccent } = require("./accentContrast");
 const { drawPixelText, fitPixelText } = require("./pixelText");
@@ -32,53 +31,29 @@ async function createLevelCardBuffer({
   const percent = Math.floor((safeCurrentXp / safeNeededXp) * 100);
   const isLevelUpCard = Boolean(title);
 
-  const canvas = createCanvas(WIDTH, HEIGHT);
-  const ctx = canvas.getContext("2d");
+  const { canvas, ctx } = createCardSurface(WIDTH, HEIGHT);
 
-  if (backgroundUrl) {
-    try {
-      const bg = await imageFromUrl(backgroundUrl);
-      const scale = Math.max(WIDTH / bg.width, HEIGHT / bg.height);
-      const sw = bg.width * scale;
-      const sh = bg.height * scale;
-
-      ctx.drawImage(bg, (WIDTH - sw) / 2, (HEIGHT - sh) / 2, sw, sh);
-
-      ctx.fillStyle = "rgba(0,0,0,0.62)";
-      ctx.fillRect(0, 0, WIDTH, HEIGHT);
-    } catch {
-      drawDefaultBackground(ctx, accent, WIDTH, HEIGHT);
-    }
-  } else {
-    drawDefaultBackground(ctx, accent, WIDTH, HEIGHT);
-  }
-
-  drawAccentShapes(ctx, accent, WIDTH, HEIGHT);
+  await drawCardBackground(ctx, { backgroundUrl, accent, width: WIDTH, height: HEIGHT, overlay: 0.62 });
 
   roundRect(ctx, 40, 45, WIDTH - 80, HEIGHT - 90, 18);
   ctx.fillStyle = "rgba(0,0,0,0.45)";
   ctx.fill();
 
-  try {
-    const avatar = await imageFromUrl(avatarUrl);
-    drawCircularImage(ctx, avatar, 110, 92, 190);
-  } catch {
-    drawAvatarFallback(ctx, 110, 92, 190);
-  }
+  await drawCardAvatar(ctx, { avatarUrl, x: 110, y: 92, size: 190, label: safeName });
 
   if (isLevelUpCard) {
     drawPixelText(ctx, "LEVEL UP!", 365, 95, 5, readableAccent(accentLight), "left");
   }
 
-  const renderedName = await drawPixelEmojiText(ctx, safeName, 365, 178, {
-    maxWidth: 430,
+  const renderedName = await drawPixelEmojiText(ctx, safeName, 365, 145, {
+    maxWidth: discriminator && discriminator !== "0" ? 590 : 720,
     startSize: 6,
     minSize: 4,
     align: "left",
   });
 
   if (discriminator && discriminator !== "0") {
-    drawPixelText(ctx, `#${discriminator}`, 365 + renderedName.width + 14, 184, 4, "#ffffff", "left", 0.4);
+    drawPixelText(ctx, `#${discriminator}`, 365 + renderedName.width + 14, 151, 4, "#ffffff", "left", 0.4);
   }
 
   if (isLevelUpCard) {

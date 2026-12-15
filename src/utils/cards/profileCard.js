@@ -1,8 +1,8 @@
-const { createCanvas } = require("canvas");
-const { shortNumber, imageFromUrl, drawDefaultBackground, drawAccentShapes, roundRect, drawCircularImage, drawAvatarFallback, drawProgressBar } = require("./cardBase");
+const { createCardSurface, shortNumber, drawCardBackground, roundRect, drawCardAvatar, drawProgressBar } = require("./cardBase");
 const { BRAND_COLORS, colorHex } = require("../brandColors");
 const { readableAccent } = require("./accentContrast");
 const { drawPixelText, fitPixelText } = require("./pixelText");
+const { drawPixelEmojiText } = require("./unicodeText");
 
 async function createProfileCardBuffer({
   username,
@@ -45,26 +45,9 @@ async function createProfileCardBuffer({
   const joinedText = joinedAt ? new Date(joinedAt).toISOString().slice(0, 10) : "UNKNOWN";
   const createdText = createdAt ? new Date(createdAt).toISOString().slice(0, 10) : "UNKNOWN";
 
-  const canvas = createCanvas(PROFILE_WIDTH, PROFILE_HEIGHT);
-  const ctx = canvas.getContext("2d");
+  const { canvas, ctx } = createCardSurface(PROFILE_WIDTH, PROFILE_HEIGHT);
 
-  if (backgroundUrl) {
-    try {
-      const bg = await imageFromUrl(backgroundUrl);
-      const scale = Math.max(PROFILE_WIDTH / bg.width, PROFILE_HEIGHT / bg.height);
-      const sw = bg.width * scale;
-      const sh = bg.height * scale;
-      ctx.drawImage(bg, (PROFILE_WIDTH - sw) / 2, (PROFILE_HEIGHT - sh) / 2, sw, sh);
-      ctx.fillStyle = "rgba(0,0,0,0.64)";
-      ctx.fillRect(0, 0, PROFILE_WIDTH, PROFILE_HEIGHT);
-    } catch {
-      drawDefaultBackground(ctx, accent, PROFILE_WIDTH, PROFILE_HEIGHT);
-    }
-  } else {
-    drawDefaultBackground(ctx, accent, PROFILE_WIDTH, PROFILE_HEIGHT);
-  }
-
-  drawAccentShapes(ctx, accent, PROFILE_WIDTH, PROFILE_HEIGHT);
+  await drawCardBackground(ctx, { backgroundUrl, accent, width: PROFILE_WIDTH, height: PROFILE_HEIGHT, overlay: 0.64 });
 
   roundRect(ctx, 40, 55, PROFILE_WIDTH - 80, PROFILE_HEIGHT - 110, 18);
   ctx.fillStyle = "rgba(0,0,0,0.50)";
@@ -74,26 +57,19 @@ async function createProfileCardBuffer({
   ctx.fillStyle = "rgba(255,255,255,0.07)";
   ctx.fill();
 
-  try {
-    const avatar = await imageFromUrl(avatarUrl);
-    drawCircularImage(ctx, avatar, 145, 145, 190);
-  } catch {
-    drawAvatarFallback(ctx, 145, 145, 190);
-  }
+  await drawCardAvatar(ctx, { avatarUrl, x: 145, y: 145, size: 190, label: safeName });
 
   drawPixelText(ctx, "PROFILE", 240, 390, 5, readableAccent(accent), "center");
 
-  const leftNameSize = fitPixelText(safeName, 240, 5, 3);
-  drawPixelText(ctx, safeName, 240, 440, leftNameSize, "#ffffff", "center");
+  await drawPixelEmojiText(ctx, safeName, 240, 440, { adaptive: true, maxLines: 2, maxWidth: 240, startSize: 5, minSize: 3, align: "center" });
 
   if (discriminator && discriminator !== "0") {
-    drawPixelText(ctx, `#${discriminator}`, 240, 480, 3, "#ffffff", "center", 0.45);
+    drawPixelText(ctx, `#${discriminator}`, 240, 495, 3, "#ffffff", "center", 0.45);
   }
 
   drawPixelText(ctx, "USER PROFILE", 450, 115, 6, "#ffffff", "left", 0.95);
 
-  const mainNameSize = fitPixelText(safeName, 610, 7, 4);
-  drawPixelText(ctx, safeName, 450, 175, mainNameSize, "#ffffff", "left");
+  await drawPixelEmojiText(ctx, safeName, 450, 175, { adaptive: true, maxLines: 2, maxWidth: 610, startSize: 7, minSize: 4, align: "left" });
 
   const stats = [
     ["RANK", "#" + safeRank], ["LEVEL", String(safeLevel)], ["COMMANDS", shortNumber(safeCommandCount)],

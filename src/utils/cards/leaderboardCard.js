@@ -1,7 +1,7 @@
-const { createCanvas } = require("canvas");
-const { shortNumber, imageFromUrl, roundRect, drawCircularImage } = require("./cardBase");
+const { createCardSurface, shortNumber, drawCardBackground, roundRect, drawCardAvatar } = require("./cardBase");
 const { BRAND_COLORS, colorHex } = require("../brandColors");
 const { drawPixelText, fitPixelText } = require("./pixelText");
+const { drawPixelEmojiText } = require("./unicodeText");
 
 async function createLeaderboardCardBuffer({
   guildName = "Level Ranking",
@@ -12,34 +12,16 @@ async function createLeaderboardCardBuffer({
   const accent = colorHex(accentColor ?? BRAND_COLORS.primary);
   const width = 1200;
   const height = 900;
-  const canvas = createCanvas(width, height);
-  const ctx = canvas.getContext("2d");
+  const { canvas, ctx } = createCardSurface(width, height);
 
-  if (backgroundUrl) {
-    try {
-      const bg = await imageFromUrl(backgroundUrl);
-      const scale = Math.max(width / bg.width, height / bg.height);
-      const sw = bg.width * scale;
-      const sh = bg.height * scale;
-      ctx.drawImage(bg, (width - sw) / 2, (height - sh) / 2, sw, sh);
-      ctx.fillStyle = "rgba(0,0,0,0.70)";
-      ctx.fillRect(0, 0, width, height);
-    } catch {
-      const gradient = ctx.createLinearGradient(0, 0, width, height);
-      gradient.addColorStop(0, "#080808");
-      gradient.addColorStop(0.55, "#1c1c1c");
-      gradient.addColorStop(1, "#080808");
-      ctx.fillStyle = gradient;
-      ctx.fillRect(0, 0, width, height);
-    }
-  } else {
+  await drawCardBackground(ctx, { backgroundUrl, accent, width, height, overlay: 0.70, shapes: false, fallback(ctx) {
     const gradient = ctx.createLinearGradient(0, 0, width, height);
     gradient.addColorStop(0, "#080808");
     gradient.addColorStop(0.55, "#1c1c1c");
     gradient.addColorStop(1, "#080808");
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, width, height);
-  }
+  } });
 
   const glow = ctx.createRadialGradient(width, 0, 0, width, 0, width);
   glow.addColorStop(0, accent + "20");
@@ -88,14 +70,7 @@ async function createLeaderboardCardBuffer({
     const circleY = y - 17;
     const circleSize = 44;
 
-    try {
-      if (entry.avatarUrl) {
-        const avatar = await imageFromUrl(entry.avatarUrl);
-        drawCircularImage(ctx, avatar, circleX, circleY, circleSize);
-      } else {
-        throw new Error("No avatar");
-      }
-    } catch {
+    await drawCardAvatar(ctx, { avatarUrl: entry.avatarUrl, x: circleX, y: circleY, size: circleSize, fallback() {
       ctx.save();
 
       ctx.beginPath();
@@ -115,7 +90,7 @@ async function createLeaderboardCardBuffer({
       ctx.stroke();
 
       ctx.restore();
-    }
+    } });
 
     const lvlSize = fitPixelText(levelText, 35, 4, 3);
     drawPixelText(
@@ -128,8 +103,7 @@ async function createLeaderboardCardBuffer({
       "center"
     );
 
-    const nameSize = fitPixelText(name, 430, 5, 3);
-    drawPixelText(ctx, name, 260, y, nameSize, "#ffffff", "left");
+    await drawPixelEmojiText(ctx, name, 260, y, { maxWidth: 430, startSize: 5, minSize: 3 });
 
     const xpSize = fitPixelText(xpText, 260, 5, 3);
     drawPixelText(ctx, xpText, 1090, y, xpSize, "#ffffff", "right", 0.9);

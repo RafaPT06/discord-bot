@@ -3,6 +3,7 @@ const { normalizeText, measurePixelText, drawPixelText } = require("./pixelText"
 
 const TWEMOJI_BASE_URL = "https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72";
 const emojiImageCache = new Map();
+const MAX_EMOJI_CACHE = 256;
 const emojiPattern = /[\p{Extended_Pictographic}\p{Regional_Indicator}\u20e3]/u;
 
 function splitGraphemes(value) {
@@ -33,7 +34,7 @@ function splitPixelEmojiRuns(value) {
   }
 
   if (textRun) runs.push({ type: "text", value: textRun });
-  return runs;
+  return runs.filter(run => run.type === "emoji" || /[A-Z0-9#/:._\-!?%()@' >]/i.test(run.value.trim().normalize("NFD")));
 }
 
 function emojiAssetName(value) {
@@ -48,7 +49,11 @@ async function getEmojiImage(value) {
   const asset = emojiAssetName(value);
   if (!asset) return null;
   if (!emojiImageCache.has(asset)) {
-    const promise = imageFromUrl(`${TWEMOJI_BASE_URL}/${asset}.png`).catch(() => null);
+    if (emojiImageCache.size >= MAX_EMOJI_CACHE) emojiImageCache.delete(emojiImageCache.keys().next().value);
+    const promise = imageFromUrl(`${TWEMOJI_BASE_URL}/${asset}.png`).catch(() => {
+      if (emojiImageCache.get(asset) === promise) emojiImageCache.delete(asset);
+      return null;
+    });
     emojiImageCache.set(asset, promise);
   }
   return emojiImageCache.get(asset);
@@ -79,7 +84,32 @@ function fitPixelEmojiText(value, maxWidth, startSize, minSize = 3) {
   while (size > minSize && measurePixelEmojiText(value, size) > maxWidth) {
     size -= 1;
   }
-  return size;
+  return Math.min(size, maxWidth / Math.max(1, measurePixelEmojiText(value, 1)));
+}
+
+function layoutPixelEmojiText(value, maxWidth, startSize, minSize = 3, maxLines = 1) {
+  const text = String(value || "UNKNOWN");
+  let size = Math.max(startSize, minSize);
+  while (size > minSize && measurePixelEmojiText(text, size) > maxWidth) {
+    size = Math.max(minSize, size - 1);
+  }
+  if (measurePixelEmojiText(text, size) <= maxWidth) return { size, lines: [text] };
+  const remaining = splitGraphemes(text);
+  const lines = [];
+  for (let i = 0; i < maxLines && remaining.length; i++) {
+    let line = "";
+    while (remaining.length && measurePixelEmojiText(line + remaining[0], size) <= maxWidth) {
+      line += remaining.shift();
+    }
+    if (i === maxLines - 1 && remaining.length) {
+      const suffix = "...";
+      const parts = splitGraphemes(line);
+      while (parts.length && measurePixelEmojiText(parts.join("") + suffix, size) > maxWidth) parts.pop();
+      line = measurePixelEmojiText(suffix, size) <= maxWidth ? parts.join("") + suffix : "";
+    }
+    lines.push(line);
+  }
+  return { size, lines };
 }
 
 async function drawPixelEmojiText(ctx, value, x, y, options = {}) {
@@ -90,9 +120,22 @@ async function drawPixelEmojiText(ctx, value, x, y, options = {}) {
     color = "#ffffff",
     align = "left",
     alpha = 1,
+    maxLines = 1,
+    adaptive = false,
   } = options;
 
   const text = String(value || "UNKNOWN");
+  if (adaptive) {
+    const layout = layoutPixelEmojiText(text, maxWidth, startSize, minSize, maxLines);
+    const results = [];
+    for (const [index, line] of layout.lines.entries()) {
+      if (!line) continue;
+      results.push(await drawPixelEmojiText(ctx, line, x, y + index * 8 * layout.size, {
+        maxWidth, startSize: layout.size, minSize: layout.size, color, align, alpha,
+      }));
+    }
+    return { width: Math.max(0, ...results.map(result => result.width)), size: layout.size, lines: layout.lines };
+  }
   const size = fitPixelEmojiText(text, maxWidth, startSize, minSize);
   const runs = splitPixelEmojiRuns(text);
   const width = measurePixelEmojiText(text, size);
@@ -101,9 +144,10 @@ async function drawPixelEmojiText(ctx, value, x, y, options = {}) {
   if (align === "center") cursor -= width / 2;
   if (align === "right") cursor -= width;
 
-  for (const run of runs) {
+  const images = await Promise.all(runs.map(run => run.type === "emoji" ? getEmojiImage(run.value) : null));
+  for (const [index, run] of runs.entries()) {
     if (run.type === "emoji") {
-      const image = await getEmojiImage(run.value);
+      const image = images[index];
       const emojiSize = 7 * size;
       if (image) {
         ctx.save();
@@ -111,7 +155,14 @@ async function drawPixelEmojiText(ctx, value, x, y, options = {}) {
         ctx.drawImage(image, cursor, y, emojiSize, emojiSize);
         ctx.restore();
       } else {
-        drawPixelText(ctx, "?", cursor, y, size, color, "left", alpha);
+        // Missing remote assets must not turn display names into question marks.
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = color;
+        ctx.font = `${emojiSize}px "Noto Color Emoji", "DejaVu Sans", sans-serif`;
+        ctx.textBaseline = "top";
+        ctx.fillText(run.value, cursor, y, emojiSize);
+        ctx.restore();
       }
       cursor += emojiSize + size;
     } else {
@@ -126,6 +177,7 @@ async function drawPixelEmojiText(ctx, value, x, y, options = {}) {
 
 module.exports = {
   splitGraphemes,
+  layoutPixelEmojiText,
   measurePixelEmojiText,
   fitPixelEmojiText,
   drawPixelEmojiText,
