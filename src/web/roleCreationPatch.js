@@ -1,3 +1,4 @@
+const { canManageRole } = require('./rolePermissions');
 const { tokenAllowed } = require('./apiAuth');
 const express = require('express');
 const { PermissionFlagsBits } = require('discord.js');
@@ -29,14 +30,7 @@ function normalizeRoleName(value) {
 }
 
 function rolePayload(guild, role, record = null) {
-  const me = guild.members.me;
-  const editable = Boolean(
-    role
-    && !role.managed
-    && role.id !== guild.id
-    && me?.permissions?.has(PermissionFlagsBits.ManageRoles)
-    && role.comparePositionTo(me.roles.highest) < 0
-  );
+  const editable = canManageRole(guild, role);
 
   return {
     id: role.id,
