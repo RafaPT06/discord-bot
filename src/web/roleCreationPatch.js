@@ -1,3 +1,4 @@
+const { tokenAllowed } = require('./apiAuth');
 const express = require('express');
 const { PermissionFlagsBits } = require('discord.js');
 const { getDashboardRoleRecord, trackDashboardRole } = require('../services/dashboardRoles');
@@ -50,11 +51,6 @@ function rolePayload(guild, role, record = null) {
   };
 }
 
-function tokenAllowed(req) {
-  const token = process.env.BOT_API_TOKEN || null;
-  if (!token) return true;
-  return req.headers.authorization === `Bearer ${token}`;
-}
 
 async function createDashboardRole(req, res) {
   if (!tokenAllowed(req)) return res.status(401).json({ ok: false, error: 'Unauthorized' });
