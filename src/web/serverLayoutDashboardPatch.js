@@ -1,3 +1,4 @@
+const { tokenAllowed } = require('./apiAuth');
 const express = require('express');
 const music = require('../services/musicPlayback');
 const { listVoiceChannels, currentVoiceState, joinSelectedChannel, disconnectVoice } = require('../services/musicVoiceControl');
@@ -14,12 +15,6 @@ let installed = false;
 let listenPatched = false;
 let activeClient = null;
 
-function tokenAllowed(req) {
-  const token = process.env.BOT_API_TOKEN;
-  // Fail closed: a missing API secret must never expose guild layout data.
-  if (!token || !token.trim()) return false;
-  return req.headers.authorization === `Bearer ${token}`;
-}
 
 async function resolveGuild(req, res) {
   if (!tokenAllowed(req)) {
