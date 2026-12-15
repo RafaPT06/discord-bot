@@ -6,4 +6,15 @@ function canManageRole(guild, role, member = guild.members.me) {
     && role.comparePositionTo(member.roles.highest) < 0);
 }
 
-module.exports = { canManageRole };
+function serializeRole(guild, role) {
+  return {
+    id: role.id,
+    name: role.name,
+    color: role.hexColor || null,
+    position: role.position || 0,
+    managed: Boolean(role.managed),
+    editable: canManageRole(guild, role),
+  };
+}
+
+module.exports = { canManageRole, serializeRole };

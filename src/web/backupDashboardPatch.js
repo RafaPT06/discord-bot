@@ -1,4 +1,5 @@
-const { tokenAllowed } = require('./apiAuth');
+const { requireToken } = require('./apiAuth');
+const { resolveGuild } = require('./guildContext');
 const { ChannelType } = require('discord.js');
 const {
   getBackupStatus,
@@ -8,19 +9,6 @@ const {
 
 
 
-async function resolveGuild(req, res) {
-  if (!tokenAllowed(req)) {
-    res.status(401).json({ ok: false, error: 'Unauthorized' });
-    return null;
-  }
-
-  const guild = req.app.locals.meowzClient?.guilds?.cache?.get(String(req.params.guildId || ''));
-  if (!guild) {
-    res.status(404).json({ ok: false, error: 'Guild not found.' });
-    return null;
-  }
-  return guild;
-}
 
 async function validateBackupChannel(guild, channelId, enabled) {
   const clean = String(channelId || '').trim();
@@ -51,7 +39,7 @@ async function validateBackupChannel(guild, channelId, enabled) {
 
 async function getBackups(req, res) {
   try {
-    const guild = await resolveGuild(req, res);
+    const guild = resolveGuild(req, res);
     if (!guild) return;
     const status = await getBackupStatus(guild.id);
     return res.json({ ok: true, guildId: guild.id, settings: status, updatedAt: new Date().toISOString() });
@@ -62,7 +50,7 @@ async function getBackups(req, res) {
 
 async function updateBackups(req, res) {
   try {
-    const guild = await resolveGuild(req, res);
+    const guild = resolveGuild(req, res);
     if (!guild) return;
 
     const enabled = Boolean(req.body?.enabled);
@@ -78,7 +66,7 @@ async function updateBackups(req, res) {
 
 async function runBackup(req, res) {
   try {
-    const guild = await resolveGuild(req, res);
+    const guild = resolveGuild(req, res);
     if (!guild) return;
 
     const status = await runBackupNow(req.app.locals.meowzClient, guild.id, 'dashboard-manual');
@@ -95,9 +83,9 @@ async function runBackup(req, res) {
 }
 
 function registerRoutes(app) {
-  app.get('/api/guilds/:guildId/backups', getBackups);
-  app.put('/api/guilds/:guildId/backups', updateBackups);
-  app.post('/api/guilds/:guildId/backups/run', runBackup);
+  app.get('/api/guilds/:guildId/backups', requireToken, getBackups);
+  app.put('/api/guilds/:guildId/backups', requireToken, updateBackups);
+  app.post('/api/guilds/:guildId/backups/run', requireToken, runBackup);
 }
 
 module.exports = { registerRoutes, validateBackupChannel };

@@ -1,3 +1,5 @@
+const { resolveGuild } = require('./guildContext');
+const { serializeRole: normalizeGuildRole } = require('./rolePermissions');
 const { requireToken } = require('./apiAuth');
 const { registerRoutes: registerRoleCreationRoutes } = require('./roleCreationPatch');
 const { registerRoutes: registerRoleDeletionRoutes } = require('./roleDeletionPatch');
@@ -290,24 +292,7 @@ async function searchGuildUsers(client, guild, query, limit = 10) {
 }
 
 
-function normalizeGuildRole(guild, role) {
-  const me = guild.members.me;
-  const editable = Boolean(
-    role &&
-    !role.managed &&
-    role.id !== guild.id &&
-    me?.permissions?.has(PermissionFlagsBits.ManageRoles) &&
-    role.comparePositionTo(me.roles.highest) < 0
-  );
-  return {
-    id: role.id,
-    name: role.name,
-    color: role.hexColor || null,
-    position: role.position || 0,
-    managed: Boolean(role.managed),
-    editable,
-  };
-}
+
 
 async function getDashboardRoles(guild) {
   try { await guild.roles.fetch(); } catch {}
@@ -486,8 +471,8 @@ function startBotApi(client) {
 
   app.get('/api/guilds/:guildId/channels', requireToken, async (req, res) => {
     try {
-      const guild = client.guilds.cache.get(req.params.guildId);
-      if (!guild) return res.status(404).json({ ok: false, error: 'Guild not found.' });
+      const guild = resolveGuild(req, res);
+      if (!guild) return;
 
       const channels = await getDashboardChannels(guild);
 
@@ -506,8 +491,8 @@ function startBotApi(client) {
 
   app.get('/api/guilds/:guildId/roles', requireToken, async (req, res) => {
     try {
-      const guild = client.guilds.cache.get(req.params.guildId);
-      if (!guild) return res.status(404).json({ ok: false, error: 'Guild not found.' });
+      const guild = resolveGuild(req, res);
+      if (!guild) return;
       const roles = await getDashboardRoles(guild);
       res.json({ ok: true, guildId: req.params.guildId, roles, total: roles.length, updatedAt: new Date().toISOString() });
     } catch (err) {
@@ -517,8 +502,8 @@ function startBotApi(client) {
 
   app.get('/api/guilds/:guildId/level-rewards', requireToken, async (req, res) => {
     try {
-      const guild = client.guilds.cache.get(req.params.guildId);
-      if (!guild) return res.status(404).json({ ok: false, error: 'Guild not found.' });
+      const guild = resolveGuild(req, res);
+      if (!guild) return;
       const roles = await getDashboardRoles(guild);
       const byId = new Map(roles.map((role) => [role.id, role]));
       const rewards = (await listLevelRewards(req.params.guildId)).map((reward) => {
@@ -533,8 +518,8 @@ function startBotApi(client) {
 
   app.post('/api/guilds/:guildId/level-rewards', requireToken, async (req, res) => {
     try {
-      const guild = client.guilds.cache.get(req.params.guildId);
-      if (!guild) return res.status(404).json({ ok: false, error: 'Guild not found.' });
+      const guild = resolveGuild(req, res);
+      if (!guild) return;
       const roles = await getDashboardRoles(guild);
       const role = roles.find((item) => item.id === String(req.body?.roleId || ''));
       if (!role) return res.status(400).json({ ok: false, error: 'Role not found in this guild.' });
@@ -548,8 +533,8 @@ function startBotApi(client) {
 
   app.delete('/api/guilds/:guildId/level-rewards/:level', requireToken, async (req, res) => {
     try {
-      const guild = client.guilds.cache.get(req.params.guildId);
-      if (!guild) return res.status(404).json({ ok: false, error: 'Guild not found.' });
+      const guild = resolveGuild(req, res);
+      if (!guild) return;
       const removed = await deleteLevelReward(req.params.guildId, req.params.level);
       res.json({ ok: true, guildId: req.params.guildId, level: Number(req.params.level), removed, updatedAt: new Date().toISOString() });
     } catch (err) {
@@ -559,8 +544,8 @@ function startBotApi(client) {
 
   app.get('/api/guilds/:guildId/image-access', requireToken, async (req, res) => {
     try {
-      const guild = client.guilds.cache.get(req.params.guildId);
-      if (!guild) return res.status(404).json({ ok: false, error: 'Guild not found.' });
+      const guild = resolveGuild(req, res);
+      if (!guild) return;
 
       const defaultUsers = await listDefaultImageAccessUsers(client, guild);
       const defaultIds = new Set(defaultUsers.map((user) => user.userId));
@@ -584,8 +569,8 @@ function startBotApi(client) {
 
   app.post('/api/guilds/:guildId/image-access', requireToken, async (req, res) => {
     try {
-      const guild = client.guilds.cache.get(req.params.guildId);
-      if (!guild) return res.status(404).json({ ok: false, error: 'Guild not found.' });
+      const guild = resolveGuild(req, res);
+      if (!guild) return;
 
       const userId = String(req.body?.userId || '').trim();
       if (!/^\d{15,25}$/.test(userId)) {
@@ -613,8 +598,8 @@ function startBotApi(client) {
 
   app.delete('/api/guilds/:guildId/image-access/:userId', requireToken, async (req, res) => {
     try {
-      const guild = client.guilds.cache.get(req.params.guildId);
-      if (!guild) return res.status(404).json({ ok: false, error: 'Guild not found.' });
+      const guild = resolveGuild(req, res);
+      if (!guild) return;
 
       const userId = String(req.params.userId || '').trim();
       if (!/^\d{15,25}$/.test(userId)) {
@@ -631,8 +616,8 @@ function startBotApi(client) {
 
   app.get('/api/guilds/:guildId/leveling', requireToken, async (req, res) => {
     try {
-      const guild = client.guilds.cache.get(req.params.guildId);
-      if (!guild) return res.status(404).json({ ok: false, error: 'Guild not found.' });
+      const guild = resolveGuild(req, res);
+      if (!guild) return;
       const settings = await getLevelSettings(req.params.guildId);
       res.json({
         ok: true,
@@ -654,8 +639,8 @@ function startBotApi(client) {
 
   app.put('/api/guilds/:guildId/leveling', requireToken, async (req, res) => {
     try {
-      const guild = client.guilds.cache.get(req.params.guildId);
-      if (!guild) return res.status(404).json({ ok: false, error: 'Guild not found.' });
+      const guild = resolveGuild(req, res);
+      if (!guild) return;
       const settings = await updateLevelSettings(req.params.guildId, req.body || {});
       res.json({
         ok: true,
@@ -678,8 +663,8 @@ function startBotApi(client) {
 
   app.get('/api/guilds/:guildId/welcome', requireToken, async (req, res) => {
     try {
-      const guild = client.guilds.cache.get(req.params.guildId);
-      if (!guild) return res.status(404).json({ ok: false, error: 'Guild not found.' });
+      const guild = resolveGuild(req, res);
+      if (!guild) return;
       const settings = await getWelcomeSettings(req.params.guildId);
       res.json({
         ok: true,
@@ -706,8 +691,8 @@ function startBotApi(client) {
 
   app.put('/api/guilds/:guildId/welcome', requireToken, async (req, res) => {
     try {
-      const guild = client.guilds.cache.get(req.params.guildId);
-      if (!guild) return res.status(404).json({ ok: false, error: 'Guild not found.' });
+      const guild = resolveGuild(req, res);
+      if (!guild) return;
       const settings = await updateWelcomeSettings(req.params.guildId, req.body || {});
       res.json({
         ok: true,
@@ -734,8 +719,8 @@ function startBotApi(client) {
 
   app.get('/api/guilds/:guildId/logs', requireToken, async (req, res) => {
     try {
-      const guild = client.guilds.cache.get(req.params.guildId);
-      if (!guild) return res.status(404).json({ ok: false, error: 'Guild not found.' });
+      const guild = resolveGuild(req, res);
+      if (!guild) return;
       const settings = await getLogSettings(req.params.guildId);
       res.json({
         ok: true,
@@ -758,8 +743,8 @@ function startBotApi(client) {
 
   app.put('/api/guilds/:guildId/logs', requireToken, async (req, res) => {
     try {
-      const guild = client.guilds.cache.get(req.params.guildId);
-      if (!guild) return res.status(404).json({ ok: false, error: 'Guild not found.' });
+      const guild = resolveGuild(req, res);
+      if (!guild) return;
       const settings = await updateLogSettings(req.params.guildId, req.body || {});
       res.json({
         ok: true,
@@ -782,8 +767,8 @@ function startBotApi(client) {
 
   app.get('/api/guilds/:guildId/moderation', requireToken, async (req, res) => {
     try {
-      const guild = client.guilds.cache.get(req.params.guildId);
-      if (!guild) return res.status(404).json({ ok: false, error: 'Guild not found.' });
+      const guild = resolveGuild(req, res);
+      if (!guild) return;
       const settings = await getModerationSettings(req.params.guildId);
       res.json({
         ok: true,
@@ -808,8 +793,8 @@ function startBotApi(client) {
 
   app.put('/api/guilds/:guildId/moderation', requireToken, async (req, res) => {
     try {
-      const guild = client.guilds.cache.get(req.params.guildId);
-      if (!guild) return res.status(404).json({ ok: false, error: 'Guild not found.' });
+      const guild = resolveGuild(req, res);
+      if (!guild) return;
       const settings = await updateModerationSettings(req.params.guildId, req.body || {});
       res.json({
         ok: true,
@@ -836,8 +821,8 @@ function startBotApi(client) {
 
   app.post('/api/guilds/:guildId/simulations/:event', requireToken, async (req, res) => {
     try {
-      const guild = client.guilds.cache.get(req.params.guildId);
-      if (!guild) return res.status(404).json({ ok: false, error: 'Guild not found.' });
+      const guild = resolveGuild(req, res);
+      if (!guild) return;
       const data = await runDashboardSimulation(client, guild, req.params.event, {
         userId: req.body?.userId,
       });
@@ -850,8 +835,8 @@ function startBotApi(client) {
 
   app.get('/api/guilds/:guildId/users/search', requireToken, async (req, res) => {
     try {
-      const guild = client.guilds.cache.get(req.params.guildId);
-      if (!guild) return res.status(404).json({ ok: false, error: 'Guild not found.' });
+      const guild = resolveGuild(req, res);
+      if (!guild) return;
       const users = await searchGuildUsers(client, guild, req.query.q || req.query.query || '', req.query.limit || 10);
       res.json({ ok: true, guildId: req.params.guildId, users, total: users.length, updatedAt: new Date().toISOString() });
     } catch (err) {
@@ -861,8 +846,8 @@ function startBotApi(client) {
 
   app.get('/api/guilds/:guildId/moderation-access', requireToken, async (req, res) => {
     try {
-      const guild = client.guilds.cache.get(req.params.guildId);
-      if (!guild) return res.status(404).json({ ok: false, error: 'Guild not found.' });
+      const guild = resolveGuild(req, res);
+      if (!guild) return;
       const defaultUsers = await listDefaultDashboardAccessUsers(client, guild);
       const defaultIds = new Set(defaultUsers.map((user) => user.userId));
       const rows = await listModerationBypassUsers(req.params.guildId);
@@ -884,8 +869,8 @@ function startBotApi(client) {
 
   app.post('/api/guilds/:guildId/moderation-access', requireToken, async (req, res) => {
     try {
-      const guild = client.guilds.cache.get(req.params.guildId);
-      if (!guild) return res.status(404).json({ ok: false, error: 'Guild not found.' });
+      const guild = resolveGuild(req, res);
+      if (!guild) return;
       const userId = String(req.body?.userId || '').trim();
       if (!/^\d{15,25}$/.test(userId)) return res.status(400).json({ ok: false, error: 'Invalid Discord user ID.' });
       const defaultUsers = await listDefaultDashboardAccessUsers(client, guild);
@@ -901,8 +886,8 @@ function startBotApi(client) {
 
   app.delete('/api/guilds/:guildId/moderation-access/:userId', requireToken, async (req, res) => {
     try {
-      const guild = client.guilds.cache.get(req.params.guildId);
-      if (!guild) return res.status(404).json({ ok: false, error: 'Guild not found.' });
+      const guild = resolveGuild(req, res);
+      if (!guild) return;
       const userId = String(req.params.userId || '').trim();
       if (!/^\d{15,25}$/.test(userId)) return res.status(400).json({ ok: false, error: 'Invalid Discord user ID.' });
       const removed = await removeModerationBypassUser(req.params.guildId, userId);
@@ -916,7 +901,7 @@ function startBotApi(client) {
   // Roblox avatar tracker management (website proxies these authenticated endpoints).
   app.get('/api/guilds/:guildId/avatar-trackers', requireToken, async (req, res) => {
     try {
-      if (!client.guilds.cache.has(req.params.guildId)) return res.status(404).json({ ok: false, error: 'Server not found.' });
+      if (!resolveGuild(req, res, 'Server not found.')) return;
       const { pool } = require('../db/pool');
       const { rows } = await pool.query('SELECT roblox_user_id AS "userId", roblox_username AS username, channel_id AS "channelId", enabled FROM roblox_avatar_trackers WHERE guild_id=$1 ORDER BY roblox_username', [req.params.guildId]);
       return res.json({ ok: true, trackers: rows });
@@ -925,8 +910,8 @@ function startBotApi(client) {
 
   app.post('/api/guilds/:guildId/avatar-trackers', requireToken, async (req, res) => {
     try {
-      const guild = client.guilds.cache.get(req.params.guildId);
-      if (!guild) return res.status(404).json({ ok: false, error: 'Server not found.' });
+      const guild = resolveGuild(req, res, 'Server not found.');
+      if (!guild) return;
       const channelId = String(req.body?.channelId || '');
       if (!/^\d{15,25}$/.test(channelId)) return res.status(400).json({ ok: false, error: 'Invalid channel ID.' });
       const channel = await guild.channels.fetch(channelId).catch(() => null);
@@ -962,8 +947,8 @@ function startBotApi(client) {
 
   app.patch('/api/guilds/:guildId/avatar-trackers/:userId', requireToken, async (req, res) => {
     try {
-      const guild = client.guilds.cache.get(req.params.guildId);
-      if (!guild) return res.status(404).json({ ok: false, error: 'Server not found.' });
+      const guild = resolveGuild(req, res, 'Server not found.');
+      if (!guild) return;
       const channelId = String(req.body?.channelId || '');
       const channel = await guild.channels.fetch(channelId).catch(() => null);
       if (!channel || channel.type !== ChannelType.GuildText) return res.status(400).json({ ok: false, error: 'Select a text channel from this server.' });
@@ -977,7 +962,7 @@ function startBotApi(client) {
 
   app.delete('/api/guilds/:guildId/avatar-trackers/:userId', requireToken, async (req, res) => {
     try {
-      if (!client.guilds.cache.has(req.params.guildId)) return res.status(404).json({ ok: false, error: 'Server not found.' });
+      if (!resolveGuild(req, res, 'Server not found.')) return;
       const { pool } = require('../db/pool');
       await pool.query('DELETE FROM roblox_avatar_trackers WHERE guild_id=$1 AND roblox_user_id=$2', [req.params.guildId,req.params.userId]);
       return res.json({ ok: true });

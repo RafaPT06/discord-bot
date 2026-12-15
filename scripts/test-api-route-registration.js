@@ -120,16 +120,18 @@ const expected = [
     ]
   }
 ];
+const { requireToken } = require('../src/web/apiAuth');
 const actual = [];
 for (const entry of expected) {
   const filename = path.join(__dirname, '../src/web', entry.module + '.js');
   const mod = { exports: {} };
   vm.runInNewContext(fs.readFileSync(filename, 'utf8'), {
     module: mod,
-    require: () => ({}),
+    require: (name) => name === './apiAuth' ? { requireToken } : ({}),
   }, { filename });
   const app = Object.fromEntries(['get', 'put', 'post', 'patch', 'delete'].map(method => [
-    method, (route, handler) => {
+    method, (route, auth, handler) => {
+      assert.equal(auth, requireToken);
       assert.equal(typeof handler, 'function');
       actual.push([method, route]);
     },

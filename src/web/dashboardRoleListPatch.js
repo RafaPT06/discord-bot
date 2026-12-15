@@ -1,5 +1,6 @@
-const { canManageRole } = require('./rolePermissions');
-const { tokenAllowed } = require('./apiAuth');
+const { serializeRole } = require('./rolePermissions');
+const { requireToken } = require('./apiAuth');
+const { resolveGuild } = require('./guildContext');
 const {
   backfillDashboardRolesFromAuditLog,
   listDashboardRoleRecords,
@@ -9,14 +10,8 @@ const {
 
 
 function rolePayload(guild, role, record) {
-  const editable = canManageRole(guild, role);
   return {
-    id: role.id,
-    name: role.name,
-    color: role.hexColor || null,
-    position: role.position || 0,
-    managed: Boolean(role.managed),
-    editable,
+    ...serializeRole(guild, role),
     createdByMeowz: true,
     dashboardCreatedAt: record?.created_at || null,
     dashboardCreatedBy: record?.created_by || null,
@@ -24,10 +19,9 @@ function rolePayload(guild, role, record) {
 }
 
 async function listDashboardRoles(req, res) {
-  if (!tokenAllowed(req)) return res.status(401).json({ ok: false, error: 'Unauthorized' });
   try {
-    const guild = req.app.locals.meowzClient?.guilds?.cache?.get(String(req.params.guildId || ''));
-    if (!guild) return res.status(404).json({ ok: false, error: 'Guild not found.' });
+    const guild = resolveGuild(req, res);
+    if (!guild) return;
 
     try { await guild.roles.fetch(); } catch {}
     await backfillDashboardRolesFromAuditLog(guild, req.app.locals.meowzClient?.user?.id);
@@ -61,7 +55,7 @@ async function listDashboardRoles(req, res) {
 }
 
 function registerRoutes(app) {
-  app.get('/api/guilds/:guildId/dashboard-roles', listDashboardRoles);
+  app.get('/api/guilds/:guildId/dashboard-roles', requireToken, listDashboardRoles);
 }
 
 module.exports = { registerRoutes };

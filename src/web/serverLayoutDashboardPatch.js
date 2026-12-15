@@ -1,4 +1,5 @@
-const { tokenAllowed } = require('./apiAuth');
+const { requireToken } = require('./apiAuth');
+const { resolveGuild } = require('./guildContext');
 const music = require('../services/musicPlayback');
 const { listVoiceChannels, currentVoiceState, joinSelectedChannel, disconnectVoice } = require('../services/musicVoiceControl');
 const { preflightRestore } = require('../services/serverLayoutRestorePreflight');
@@ -12,18 +13,6 @@ const {
 
 
 
-async function resolveGuild(req, res) {
-  if (!tokenAllowed(req)) {
-    res.status(401).json({ ok: false, error: 'Unauthorized' });
-    return null;
-  }
-  const guild = req.app.locals.meowzClient?.guilds?.cache?.get(String(req.params.guildId || ''));
-  if (!guild) {
-    res.status(404).json({ ok: false, error: 'Guild not found.' });
-    return null;
-  }
-  return guild;
-}
 
 function normalizeText(value, maxLength) {
   const text = String(value || '').trim();
@@ -32,7 +21,7 @@ function normalizeText(value, maxLength) {
 
 async function getLayout(req, res) {
   try {
-    const guild = await resolveGuild(req, res);
+    const guild = resolveGuild(req, res);
     if (!guild) return;
     const layout = await captureServerLayout(guild);
     return res.json({ ok: true, guildId: guild.id, layout });
@@ -43,7 +32,7 @@ async function getLayout(req, res) {
 
 async function listSnapshots(req, res) {
   try {
-    const guild = await resolveGuild(req, res);
+    const guild = resolveGuild(req, res);
     if (!guild) return;
     const snapshots = await listLayoutSnapshots(guild.id);
     return res.json({ ok: true, guildId: guild.id, snapshots });
@@ -54,7 +43,7 @@ async function listSnapshots(req, res) {
 
 async function createSnapshot(req, res) {
   try {
-    const guild = await resolveGuild(req, res);
+    const guild = resolveGuild(req, res);
     if (!guild) return;
     const snapshot = await createLayoutSnapshot(guild, {
       name: normalizeText(req.body?.name, 100),
@@ -69,7 +58,7 @@ async function createSnapshot(req, res) {
 
 async function getSnapshot(req, res) {
   try {
-    const guild = await resolveGuild(req, res);
+    const guild = resolveGuild(req, res);
     if (!guild) return;
     const snapshot = await getLayoutSnapshot(guild.id, req.params.snapshotId);
     if (!snapshot) return res.status(404).json({ ok: false, error: 'Snapshot not found.' });
@@ -81,7 +70,7 @@ async function getSnapshot(req, res) {
 
 async function getSnapshotDiff(req, res) {
   try {
-    const guild = await resolveGuild(req, res);
+    const guild = resolveGuild(req, res);
     if (!guild) return;
     const snapshot = await getLayoutSnapshot(guild.id, req.params.snapshotId);
     if (!snapshot) return res.status(404).json({ ok: false, error: 'Snapshot not found.' });
@@ -94,7 +83,7 @@ async function getSnapshotDiff(req, res) {
 
 async function getRestorePreflight(req, res) {
   try {
-    const guild = await resolveGuild(req, res);
+    const guild = resolveGuild(req, res);
     if (!guild) return;
     const snapshot = await getLayoutSnapshot(guild.id, req.params.snapshotId);
     if (!snapshot) return res.status(404).json({ ok: false, error: 'Snapshot not found.' });
@@ -109,7 +98,7 @@ async function getRestorePreflight(req, res) {
 
 async function getVoiceChannels(req, res) {
   try {
-    const guild = await resolveGuild(req, res);
+    const guild = resolveGuild(req, res);
     if (!guild) return;
     await Promise.all([guild.channels.fetch(), guild.members.fetchMe()]);
     return res.json({ ok: true, guildId: guild.id, channels: listVoiceChannels(guild), voice: currentVoiceState(guild) });
@@ -120,7 +109,7 @@ async function getVoiceChannels(req, res) {
 
 async function joinVoice(req, res) {
   try {
-    const guild = await resolveGuild(req, res);
+    const guild = resolveGuild(req, res);
     if (!guild) return;
     const channelId = String(req.body?.channelId || '');
     if (!/^\d{16,22}$/.test(channelId)) return res.status(400).json({ ok: false, error: 'Invalid voice channel ID.' });
@@ -134,7 +123,7 @@ async function joinVoice(req, res) {
 
 async function leaveVoice(req, res) {
   try {
-    const guild = await resolveGuild(req, res);
+    const guild = resolveGuild(req, res);
     if (!guild) return;
     music.cleanup(guild.id);
     return res.json({ ok: true, guildId: guild.id, voice: disconnectVoice(guild) });
@@ -144,43 +133,43 @@ async function leaveVoice(req, res) {
 }
 
 async function musicSearch(req, res) {
-  const guild = await resolveGuild(req, res);
+  const guild = resolveGuild(req, res);
   if (!guild) return;
   try { return res.json({ ok: true, tracks: await music.searchOnline(req.query.q) }); }
   catch (err) { return res.status(err.statusCode || 502).json({ ok: false, error: err.message || 'Online music search failed.' }); }
 }
 async function musicState(req, res) {
-  const guild = await resolveGuild(req, res);
+  const guild = resolveGuild(req, res);
   if (!guild) return;
   return res.json({ ok: true, music: music.state(guild.id) });
 }
 async function musicEnqueue(req, res) {
-  const guild = await resolveGuild(req, res);
+  const guild = resolveGuild(req, res);
   if (!guild) return;
   try { return res.json({ ok: true, music: music.enqueue(guild.id, String(req.body?.trackId || '')) }); }
   catch (err) { return res.status(err.statusCode || 500).json({ ok: false, error: err.message }); }
 }
 async function musicControl(req, res) {
-  const guild = await resolveGuild(req, res);
+  const guild = resolveGuild(req, res);
   if (!guild) return;
   try { return res.json({ ok: true, music: music.control(guild.id, String(req.body?.action || '')) }); }
   catch (err) { return res.status(err.statusCode || 500).json({ ok: false, error: err.message }); }
 }
 
 function registerRoutes(app) {
-  app.get('/api/guilds/:guildId/music/player/search', musicSearch);
-  app.get('/api/guilds/:guildId/music/player', musicState);
-  app.post('/api/guilds/:guildId/music/player/queue', musicEnqueue);
-  app.post('/api/guilds/:guildId/music/player/control', musicControl);
-  app.get('/api/guilds/:guildId/music/voice', getVoiceChannels);
-  app.post('/api/guilds/:guildId/music/voice/join', joinVoice);
-  app.post('/api/guilds/:guildId/music/voice/leave', leaveVoice);
-  app.get('/api/guilds/:guildId/layout', getLayout);
-  app.get('/api/guilds/:guildId/layout/snapshots', listSnapshots);
-  app.post('/api/guilds/:guildId/layout/snapshots', createSnapshot);
-  app.get('/api/guilds/:guildId/layout/snapshots/:snapshotId', getSnapshot);
-  app.get('/api/guilds/:guildId/layout/snapshots/:snapshotId/diff', getSnapshotDiff);
-  app.get('/api/guilds/:guildId/layout/snapshots/:snapshotId/restore-preflight', getRestorePreflight);
+  app.get('/api/guilds/:guildId/music/player/search', requireToken, musicSearch);
+  app.get('/api/guilds/:guildId/music/player', requireToken, musicState);
+  app.post('/api/guilds/:guildId/music/player/queue', requireToken, musicEnqueue);
+  app.post('/api/guilds/:guildId/music/player/control', requireToken, musicControl);
+  app.get('/api/guilds/:guildId/music/voice', requireToken, getVoiceChannels);
+  app.post('/api/guilds/:guildId/music/voice/join', requireToken, joinVoice);
+  app.post('/api/guilds/:guildId/music/voice/leave', requireToken, leaveVoice);
+  app.get('/api/guilds/:guildId/layout', requireToken, getLayout);
+  app.get('/api/guilds/:guildId/layout/snapshots', requireToken, listSnapshots);
+  app.post('/api/guilds/:guildId/layout/snapshots', requireToken, createSnapshot);
+  app.get('/api/guilds/:guildId/layout/snapshots/:snapshotId', requireToken, getSnapshot);
+  app.get('/api/guilds/:guildId/layout/snapshots/:snapshotId/diff', requireToken, getSnapshotDiff);
+  app.get('/api/guilds/:guildId/layout/snapshots/:snapshotId/restore-preflight', requireToken, getRestorePreflight);
 }
 
 module.exports = { registerRoutes };
