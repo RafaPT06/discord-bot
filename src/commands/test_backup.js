@@ -1,6 +1,8 @@
 const { SlashCommandBuilder, PermissionFlagsBits, EmbedBuilder } = require("discord.js");
 const { getBackupSetting, runBackupNow } = require("../services/backupScheduler");
 
+const { isBackupOwner } = require("../services/backupPolicy");
+
 module.exports = {
   data: new SlashCommandBuilder()
     .setName("test_backup")
@@ -8,6 +10,7 @@ module.exports = {
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
 
   async execute(interaction, client) {
+    if (!isBackupOwner(interaction.user?.id)) return interaction.reply({ content: "Bot owner only.", ephemeral: true });
     await interaction.deferReply({ ephemeral: true }).catch(() => {});
     const s = await getBackupSetting(interaction.guildId);
     if (!s) {

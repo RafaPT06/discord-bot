@@ -57,6 +57,18 @@ jobs:
           node --check src/services/mediaLinkSafety.js
           node --check src/services/dashboardRoles.js
           node --check src/services/backupScheduler.js
+          node --check src/services/backupPolicy.js
+          node --check scripts/test-backup-policy.js
+          node --check src/services/commandPerms.js
+          node --check src/commands/set_backup_channel.js
+          node --check src/commands/reset_backup_channel.js
+          node --check src/commands/show_backup_channel.js
+          node --check src/commands/test_backup.js
+          node --check src/commands/simulate_backup.js
+          node --check src/commands/setup_channels.js
+          node --check src/handlers/panelActionButtons.js
+          node --check src/utils/panelPages.js
+          node --check src/utils/helpPages.js
           node --check src/web/roleCreationPatch.js
           node --check src/web/roleDeletionPatch.js
           node --check src/web/dashboardRoleListPatch.js
@@ -77,6 +89,9 @@ jobs:
           node scripts/test-api-route-registration.js
           node scripts/test-guild-context.js
           node scripts/test-avatar-tracker-store.js
+
+      - name: Test backup containment
+        run: node scripts/test-backup-policy.js
 
       - name: Test media link moderation
         run: npm run test:links
