@@ -1,12 +1,15 @@
 const { SlashCommandBuilder, EmbedBuilder } = require("discord.js");
 const { getBackupSetting } = require("../services/backupScheduler");
 
+const { isBackupOwner } = require("../services/backupPolicy");
+
 module.exports = {
   data: new SlashCommandBuilder()
     .setName("show_backup_channel")
     .setDescription("Show the current backup channel (if any)."),
 
   async execute(interaction) {
+    if (!isBackupOwner(interaction.user?.id)) return interaction.reply({ content: "Bot owner only.", ephemeral: true });
     const s = await getBackupSetting(interaction.guildId);
     const embed = new EmbedBuilder().setTitle("Backup Channel");
 

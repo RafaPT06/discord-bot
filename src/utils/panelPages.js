@@ -4,6 +4,7 @@ const { performance } = require("perf_hooks");
 const { pool } = require("../db/pool");
 const { getMaintenanceEnabled } = require("../services/maintenance");
 const { listPanelEvents } = require("../services/panelEvents");
+const { isTrustedBackupTarget } = require("../services/backupPolicy");
 
 const PAGES = ["overview", "channels", "diag", "system", "usage", "backups", "feed", "perms", "sim", "logs"];
 
@@ -210,36 +211,24 @@ async function buildBackupsPage(guildId, pageNo, pageTotal) {
   const e = base("Control Panel — Backups", "Backups", pageNo, pageTotal);
   const setting = await getBackupSetting(guildId).catch(() => null);
 
-  let tableCount = "n/a";
-  let rowCount = "n/a";
-  try {
-    const tables = await pool.query("SELECT tablename FROM pg_tables WHERE schemaname='public'");
-    tableCount = String(tables.rows.length);
-    let total = 0;
-    for (const row of tables.rows) {
-      const safe = String(row.tablename).replace(/\"/g, '\"\"');
-      const c = await pool.query(`SELECT COUNT(*)::int AS n FROM "${safe}"`);
-      total += c.rows?.[0]?.n || 0;
-    }
-    rowCount = String(total);
-  } catch {}
+  const approved = Boolean(setting?.channel_id && isTrustedBackupTarget(guildId, setting.channel_id));
+  const scheduled = approved && Boolean(setting?.enabled);
 
   let nextBackup = "not scheduled";
-  if (setting?.last_sent_at) {
+  if (scheduled && setting?.last_sent_at) {
     const next = new Date(new Date(setting.last_sent_at).getTime() + 7 * 24 * 60 * 60 * 1000);
     nextBackup = fmtTs(next);
-  } else if (setting?.enabled) {
-    nextBackup = "not sent yet; scheduler will send on next check";
+  } else if (scheduled) {
+    nextBackup = "not sent yet; scheduler will check again";
   }
 
   e.addFields(
     { name: "Channel", value: setting?.channel_id ? `<#${setting.channel_id}>` : "not set", inline: true },
-    { name: "Enabled", value: setting?.enabled ? "yes" : "no", inline: true },
+    { name: "Enabled", value: scheduled ? "yes" : setting?.enabled ? "blocked" : "no", inline: true },
     { name: "Interval", value: "7 days", inline: true },
     { name: "Last Backup", value: fmtTs(setting?.last_sent_at), inline: false },
     { name: "Next Backup", value: nextBackup, inline: false },
-    { name: "Database Snapshot Size", value: `Tables: ${tableCount}\nRows: ${rowCount}`, inline: false },
-    { name: "Actions", value: "Use the panel **Backup Now** button or `/test_backup` to send a fresh JSON backup.", inline: false },
+    { name: "Actions", value: "Full database backups are restricted to the bot owner and the approved private destination.", inline: false },
   );
   return e;
 }

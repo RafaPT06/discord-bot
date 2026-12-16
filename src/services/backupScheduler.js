@@ -1,7 +1,8 @@
-const { AttachmentBuilder, EmbedBuilder } = require("discord.js");
+const { AttachmentBuilder, EmbedBuilder, ChannelType, PermissionFlagsBits } = require("discord.js");
 const { pool } = require("../db/pool");
 const { BRAND_COLORS } = require("../utils/brandColors");
 const { dumpAllTables } = require("./backupDump");
+const { trustedBackupTarget, isTrustedBackupTarget, assertTrustedBackupTarget } = require("./backupPolicy");
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -19,6 +20,7 @@ async function ensureTables() {
 }
 
 async function setBackupChannel(guildId, channelId) {
+  assertTrustedBackupTarget(guildId, channelId);
   await ensureTables();
   await pool.query(
     `INSERT INTO backup_channel_settings (guild_id, channel_id, enabled, created_at, updated_at)
@@ -43,6 +45,7 @@ async function setBackupSettings(guildId, { channelId, enabled = true } = {}) {
     return null;
   }
 
+  assertTrustedBackupTarget(guildId, cleanChannelId);
   await pool.query(
     `INSERT INTO backup_channel_settings (guild_id, channel_id, enabled, created_at, updated_at)
      VALUES ($1,$2,$3,NOW(),NOW())
@@ -90,13 +93,20 @@ function buildBackupEmbed(filename, tablesCount) {
 }
 
 async function sendBackupToChannel(client, channelId, reason = "scheduled") {
+  const target = trustedBackupTarget();
+  if (!target || target.channelId !== String(channelId)) return false;
+
+  // Verify the live channel before even querying the database export.
+  const ch = await client.channels.fetch(channelId, { force: true }).catch(() => null);
+  if (!ch || ch.type !== ChannelType.GuildText || !isTrustedBackupTarget(ch.guildId, ch.id)) return false;
+  const everyone = ch.guild?.roles?.everyone;
+  const publicPermissions = everyone && ch.permissionsFor(everyone);
+  if (!publicPermissions || publicPermissions.has(PermissionFlagsBits.ViewChannel)) return false;
+
   const dump = await dumpAllTables();
   const date = new Date().toISOString().slice(0, 10);
   const filename = `backup-${date}.json`;
   const buf = Buffer.from(JSON.stringify(dump, null, 2));
-
-  const ch = await client.channels.fetch(channelId).catch(() => null);
-  if (!ch || !ch.isTextBased()) return false;
 
   const embed = buildBackupEmbed(filename, dump.meta?.tables?.length || 0);
   embed.setFooter({ text: `Reason: ${reason}` });
@@ -122,7 +132,7 @@ function msSince(date) {
 }
 
 function getNextDueAt(setting) {
-  if (!setting?.enabled || !setting?.channel_id) return null;
+  if (!setting?.enabled || !isTrustedBackupTarget(setting.guild_id, setting.channel_id)) return null;
   if (!setting.last_sent_at) return new Date().toISOString();
   const last = new Date(setting.last_sent_at);
   if (Number.isNaN(last.getTime())) return new Date().toISOString();
@@ -134,6 +144,7 @@ async function getBackupStatus(guildId) {
   return {
     configured: Boolean(setting?.channel_id),
     enabled: Boolean(setting?.enabled),
+    deliveryAllowed: Boolean(setting?.channel_id && isTrustedBackupTarget(guildId, setting.channel_id)),
     channelId: setting?.channel_id ? String(setting.channel_id) : null,
     lastSentAt: setting?.last_sent_at ? new Date(setting.last_sent_at).toISOString() : null,
     nextDueAt: getNextDueAt(setting),
@@ -149,9 +160,10 @@ async function runBackupNow(client, guildId, reason = 'dashboard-manual') {
     throw error;
   }
 
+  assertTrustedBackupTarget(guildId, setting.channel_id);
   const ok = await sendBackupToChannel(client, setting.channel_id, reason);
   if (!ok) {
-    const error = new Error('Backup could not be sent. Check the channel and bot permissions.');
+    const error = new Error('Backup could not be sent. Verify the approved channel is private and the bot can send files.');
     error.statusCode = 502;
     throw error;
   }
@@ -165,7 +177,7 @@ async function tick(client) {
   if (!rows.length) return;
 
   for (const r of rows) {
-    if (msSince(r.last_sent_at) >= WEEK_MS) {
+    if (isTrustedBackupTarget(r.guild_id, r.channel_id) && msSince(r.last_sent_at) >= WEEK_MS) {
       const ok = await sendBackupToChannel(client, r.channel_id, "scheduled").catch(() => false);
       if (ok) await markSent(r.guild_id).catch(() => {});
     }

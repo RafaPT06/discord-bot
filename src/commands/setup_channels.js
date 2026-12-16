@@ -83,7 +83,6 @@ module.exports = {
     const deployCh = await ensureText("deploy-updates");
     const robloxCh = await ensureText("roblox-alerts");
     const errorCh = await ensureText("error-alerts");
-    const backupCh = await ensureText("backups");
     const feedCh = await ensureText("bot-feed");
     const levelCh = await ensureText("level-up");
     const welcomeCh = await ensureText("welcome");
@@ -92,7 +91,6 @@ module.exports = {
     await upsertSetting("deploy_channel_settings", interaction.guildId, deployCh.id);
     await upsertSetting("roblox_alert_settings", interaction.guildId, robloxCh.id);
     await upsertSetting("error_alert_settings", interaction.guildId, errorCh.id);
-    await upsertSetting("backup_channel_settings", interaction.guildId, backupCh.id);
     await upsertSetting("feed_channel_settings", interaction.guildId, feedCh.id);
     await upsertLevelChannel(interaction.guildId, levelCh.id);
     await setWelcomeChannel(interaction.guildId, welcomeCh.id);
@@ -106,7 +104,7 @@ module.exports = {
         `Deploy: ${deployCh}`,
         `Roblox: ${robloxCh}`,
         `Errors: ${errorCh}`,
-        `Backups: ${backupCh}`,
+        "Database backups: configured separately by the bot owner.",
         `Feed: ${feedCh}`,
         `Level-up: ${levelCh}`,
         `Welcome: ${welcomeCh}`,

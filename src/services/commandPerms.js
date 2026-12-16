@@ -38,9 +38,6 @@ const MANAGE_GUILD_COMMANDS = new Set([
   "set_error_alert_channel",
   "show_error_alert_channel",
   "reset_error_alert_channel",
-  "set_backup_channel",
-  "show_backup_channel",
-  "reset_backup_channel",
   "set_feed_channel",
   "show_feed_channel",
   "reset_feed_channel",
@@ -73,11 +70,15 @@ const MANAGE_GUILD_COMMANDS = new Set([
   // Tests (still restricted)
   "deploy_test",
   "test_error_alert",
-  "test_backup",
 ]);
 
 // Owner-only by default (unless overridden via /perm_set)
 const OWNER_COMMANDS = new Set([
+  "set_backup_channel",
+  "show_backup_channel",
+  "reset_backup_channel",
+  "test_backup",
+  "simulate_backup",
   "edit_image",
   "maintenance",
   "presence",
@@ -85,14 +86,18 @@ const OWNER_COMMANDS = new Set([
   "roblox_status",
   "simulate_deploy",
   "simulate_error",
-  "simulate_backup",
   "simulate_roblox",
   "simulate_feed",
 ]);
 
-// Never delegable through /perm_set because these change the bot account itself.
+// Never delegable through /perm_set: bot-wide account or data operations.
 const STRICT_OWNER_COMMANDS = new Set([
   "set_bubble_status",
+  "set_backup_channel",
+  "show_backup_channel",
+  "reset_backup_channel",
+  "test_backup",
+  "simulate_backup",
 ]);
 
 function isOwner(interaction) {

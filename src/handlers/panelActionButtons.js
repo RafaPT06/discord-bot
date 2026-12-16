@@ -5,7 +5,8 @@ const { canRunCommand } = require("../services/commandPerms");
 const { addPanelEvent, clearPanelEvents } = require("../services/panelEvents");
 const { getMaintenanceEnabled, setMaintenanceEnabled } = require("../services/maintenance");
 const { refreshPresenceRotation } = require("../services/presenceManager");
-const { getBackupSetting, sendBackupToChannel } = require("../services/backupScheduler");
+const { runBackupNow } = require("../services/backupScheduler");
+const { isBackupOwner } = require("../services/backupPolicy");
 const { sendFeed } = require("../services/feed");
 const { buildFeedEmbed } = require("../utils/feedEmbed");
 const { buildDeployEmbed, sendDeployNotices } = require("../services/deployNotifier");
@@ -66,16 +67,14 @@ async function runSetupWizard(interaction) {
   const deployCh = await ensureText("deploy-updates");
   const robloxCh = await ensureText("roblox-alerts");
   const errorCh = await ensureText("error-alerts");
-  const backupCh = await ensureText("backups");
   const feedCh = await ensureText("bot-feed");
 
   await upsertSetting("deploy_channel_settings", guildId, deployCh.id);
   await upsertSetting("roblox_alert_settings", guildId, robloxCh.id);
   await upsertSetting("error_alert_settings", guildId, errorCh.id);
-  await upsertSetting("backup_channel_settings", guildId, backupCh.id);
   await upsertSetting("feed_channel_settings", guildId, feedCh.id);
 
-  return { category, deployCh, robloxCh, errorCh, backupCh, feedCh };
+  return { category, deployCh, robloxCh, errorCh, feedCh };
 }
 
 function okEmbed(title, text) {
@@ -143,9 +142,8 @@ async function handlePanelAction(interaction, client) {
 
 
     if (action === "backup_now") {
-      const s = await getBackupSetting(guildId);
-      if (!s?.enabled || !s?.channel_id) throw new Error("Backup channel is not set.");
-      await sendBackupToChannel(client, s.channel_id, "panel");
+      if (!isBackupOwner(interaction.user?.id)) throw new Error("Bot owner only.");
+      await runBackupNow(client, guildId, "panel");
       const who = interaction.user ? `<@${interaction.user.id}>` : "unknown";
       await addPanelEvent(guildId, { level: 2, kind: "backup", message: `Backup sent (by ${who})` });
       try { await interaction.followUp({ content: "Backup sent.", ephemeral: true }); } catch {}

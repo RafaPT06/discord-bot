@@ -1,6 +1,7 @@
 const { requireToken } = require('./apiAuth');
 const { resolveGuild } = require('./guildContext');
-const { ChannelType } = require('discord.js');
+const { ChannelType, PermissionFlagsBits } = require('discord.js');
+const { assertTrustedBackupTarget } = require('../services/backupPolicy');
 const {
   getBackupStatus,
   setBackupSettings,
@@ -27,13 +28,21 @@ async function validateBackupChannel(guild, channelId, enabled) {
     throw error;
   }
 
-  const channel = guild.channels.cache.get(clean) || await guild.channels.fetch(clean).catch(() => null);
+  assertTrustedBackupTarget(guild.id, clean);
+  const channel = await guild.channels.fetch(clean, { force: true }).catch(() => null);
   if (!channel || channel.type !== ChannelType.GuildText) {
     const error = new Error('Backups must use a text channel in this server.');
     error.statusCode = 400;
     throw error;
   }
 
+  const everyone = guild.roles?.everyone;
+  const permissions = everyone && channel.permissionsFor(everyone);
+  if (!permissions || permissions.has(PermissionFlagsBits.ViewChannel)) {
+    const error = new Error('The approved backup channel must be private.');
+    error.statusCode = 403;
+    throw error;
+  }
   return channel.id;
 }
 

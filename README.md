@@ -22,7 +22,6 @@ These require **Manage Server** by default (or a custom `/perm_set` override):
 
 - Setup: `/setup_channels`
 - Deploy channel: `/set_deploy_channel` `/show_deploy_channel` `/reset_deploy_channel`
-- Backup channel: `/set_backup_channel` `/show_backup_channel` `/reset_backup_channel` `/test_backup`
 - Feed: `/set_feed_channel` `/show_feed_channel` `/reset_feed_channel` `/feed_level` `/feed_test`
 - Roblox alerts: `/set_roblox_alert_channel` `/show_roblox_alert_channel` `/reset_roblox_alert_channel`
 - Error alerts: `/set_error_alert_channel` `/show_error_alert_channel` `/reset_error_alert_channel` `/test_error_alert`
@@ -37,10 +36,11 @@ Owner-only by default (can be overridden with `/perm_set` if you want):
 
 - `/edit_image <image> <prompt>` — edit an uploaded image with OpenAI
 - `/edit_image_access add|remove|list` — control who can use `/edit_image`
+- Full database backups: `/set_backup_channel` `/show_backup_channel` `/reset_backup_channel` `/test_backup` `/simulate_backup` (strict owner-only; never delegable)
 - `/maintenance <on|off|status>`
 - `/set_bubble_status <text>` — set the bot's custom bubble status text; this command cannot be delegated through `/perm_set`
 - `/roblox_status`
-- Simulation: `/simulate_deploy` `/simulate_error` `/simulate_backup` `/simulate_roblox` `/simulate_feed`
+- Simulation: `/simulate_deploy` `/simulate_error` `/simulate_roblox` `/simulate_feed`
 
 
 ## Setup
@@ -68,6 +68,7 @@ Required:
 - `DATABASE_URL`
 
 Optional:
+- `BACKUP_GUILD_ID` and `BACKUP_CHANNEL_ID` — explicitly approved private Discord destination for full database exports. Both must be configured; otherwise delivery is blocked. Restrict its channel to trusted administrators; public channels are rejected at send time. Existing server backup settings do not authorize delivery by themselves.
 - `ROBLOX_USERNAME`
 - `OPENAI_API_KEY` — required only for `/edit_image`
 - `OPENAI_IMAGE_MODEL` — defaults to `gpt-image-1`
