@@ -4,6 +4,7 @@ on:
     paths:
       - 'src/utils/cards/**'
       - 'src/utils/brandColors.js'
+      - 'src/web/api.js'
       - 'scripts/test-card-previews.js'
       - 'package*.json'
       - '.github/workflows/card-previews.yml'

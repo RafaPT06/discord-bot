@@ -2,6 +2,7 @@ const { SlashCommandBuilder, AttachmentBuilder, EmbedBuilder } = require("discor
 const { getLeaderboard } = require("../services/leveling");
 const { createLeaderboardCardBuffer } = require("../utils/levelCard");
 const { getCardBackground } = require("../services/config");
+const { BRAND_COLORS } = require("../utils/brandColors");
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -42,7 +43,7 @@ module.exports = {
       const image = await createLeaderboardCardBuffer({
         guildName: interaction.guild.name,
         entries,
-        accentColor: interaction.guild.members.me?.displayColor || 0x7c3aed,
+        accentColor: interaction.guild.members.me?.displayColor || BRAND_COLORS.leveling,
         backgroundUrl: await getCardBackground(interaction.guildId, "leaderboard"),
       });
 

@@ -16,6 +16,7 @@ const { getWelcomeSettings, updateWelcomeSettings } = require('../services/welco
 const { getLogSettings, updateLogSettings, getModerationSettings, updateModerationSettings } = require('../services/serverSettings');
 const { listModerationBypassUsers, addModerationBypassUser, removeModerationBypassUser } = require('../services/moderationAccess');
 const { createMemberEventCardBuffer, createLevelCardBuffer } = require('../utils/levelCard');
+const { BRAND_COLORS } = require('../utils/brandColors');
 const { runDashboardSimulation } = require('../services/dashboardSimulations');
 
 let started = false;
@@ -54,6 +55,13 @@ function safePreviewNumber(value, fallback, min = 0, max = 1_000_000_000) {
   const n = Number(value);
   if (!Number.isFinite(n)) return fallback;
   return Math.max(min, Math.min(max, n));
+}
+
+function safePreviewAccent(value, fallback) {
+  // A missing/blank color uses the current brand, but explicit black (0)
+  // and custom numeric colors must survive the defaulting step.
+  if (typeof value !== 'number' && !(typeof value === 'string' && value.trim())) return fallback;
+  return safePreviewNumber(value, fallback, 0, 0xffffff);
 }
 
 function getApproxUsers(client) {
@@ -396,7 +404,7 @@ function startBotApi(client) {
           avatarUrl,
           memberNumber: safePreviewNumber(payload.memberNumber ?? payload.memberCount, 11, 0, 10_000_000),
           guildName: safePreviewText(payload.guildName || payload.serverName, 'PERSONAL', 100),
-          accentColor: safePreviewNumber(payload.accentColor, 0x7c3aed, 0, 0xffffff),
+          accentColor: safePreviewAccent(payload.accentColor, BRAND_COLORS[kind]),
           messageTemplate: safePreviewText(payload.messageTemplate || payload.message, '', 1000),
           showMember: payload.showMember !== false,
           showAvatar: payload.showAvatar !== false,
@@ -413,7 +421,7 @@ function startBotApi(client) {
           currentXp: safePreviewNumber(payload.currentXp, 480, 0),
           neededXp: safePreviewNumber(payload.neededXp ?? payload.requiredXp, 999, 1),
           totalXp: safePreviewNumber(payload.totalXp, 10_720, 0),
-          accentColor: safePreviewNumber(payload.accentColor, 0x7c3aed, 0, 0xffffff),
+          accentColor: safePreviewAccent(payload.accentColor, BRAND_COLORS.leveling),
           title: 'LEVEL UP!',
         });
       } else {

@@ -163,3 +163,79 @@ for (const entry of expected) {
 assert.deepEqual(actual, expected.flatMap(entry => entry.routes));
 assert.equal(new Set(actual.map(route => route.join(' '))).size, actual.length);
 console.log('API route registration regression tests passed');
+
+// Exercise the actual preview route's color selection without a Discord
+// connection, database, or native Canvas dependency.
+async function testPreviewAccents() {
+  const { BRAND_COLORS } = require('../src/utils/brandColors');
+  const filename = path.join(__dirname, '../src/web/api.js');
+  const mod = { exports: {} };
+  const rendered = [];
+  let previewHandler;
+  const image = Buffer.from('preview');
+  const app = {
+    locals: {},
+    use() {},
+    listen() {},
+    ...Object.fromEntries(['get', 'put', 'post', 'patch', 'delete'].map(method => [
+      method, (route, auth, handler) => {
+        if (route === '/api/previews/:kind') {
+          assert.equal(method, 'post');
+          assert.equal(auth, requireToken);
+          previewHandler = handler;
+        }
+      },
+    ])),
+  };
+  const render = async options => {
+    rendered.push(options);
+    return image;
+  };
+  const express = () => app;
+  express.json = () => () => {};
+  vm.runInNewContext(fs.readFileSync(filename, 'utf8'), {
+    module: mod,
+    process: { env: {} },
+    require(name) {
+      if (name === 'express') return express;
+      if (name === './apiAuth') return { requireToken };
+      if (name === '../utils/brandColors') return { BRAND_COLORS };
+      if (name === '../utils/levelCard') return {
+        createMemberEventCardBuffer: render,
+        createLevelCardBuffer: render,
+      };
+      return { registerRoutes() {} };
+    },
+  }, { filename });
+  mod.exports.startBotApi({});
+  assert.equal(typeof previewHandler, 'function');
+  for (const [kind, fallback] of [
+    ['welcome', BRAND_COLORS.welcome],
+    ['goodbye', BRAND_COLORS.goodbye],
+    ['level-up', BRAND_COLORS.leveling],
+  ]) {
+    for (const [payload, expected] of [
+      [{}, fallback],
+      [{ accentColor: null }, fallback],
+      [{ accentColor: '' }, fallback],
+      [{ accentColor: 'not a color' }, fallback],
+      [{ accentColor: false }, fallback],
+      [{ accentColor: 0 }, 0],
+      [{ accentColor: 0x7c3aed }, 0x7c3aed],
+      [{ accentColor: 0x5865f2 }, 0x5865f2],
+      [{ accentColor: '16777215' }, 0xffffff],
+    ]) {
+      let response;
+      await previewHandler({ params: { kind }, body: payload }, {
+        setHeader() {},
+        send(value) { response = value; },
+        status(code) { assert.fail(`Unexpected preview response: ${code}`); },
+      });
+      assert.equal(response, image);
+      assert.equal(rendered.at(-1).accentColor, expected, kind);
+    }
+  }
+  assert.equal(rendered.length, 27);
+  console.log('Preview route accent regression tests passed');
+}
+testPreviewAccents().catch(error => { console.error(error); process.exitCode = 1; });
