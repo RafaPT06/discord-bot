@@ -56,6 +56,25 @@ async function main() {
       fs.writeFileSync(path.join(dir, name + "-" + variant + ".png"), buffer);
     }
   }
+  // Check pixels, not just distinct buffers: the entire default card should
+  // be monochrome when no custom avatar/background or emoji is provided.
+  for (const [name, moduleName, exportName] of cards.filter(([name]) => ["welcome", "goodbye", "level-up"].includes(name))) {
+    const render = require("../src/utils/cards/" + moduleName)[exportName];
+    const buffer = await render({
+      ...sample, displayName: "Rafa", type: name,
+      title: name === "level-up" ? "Level up!" : undefined,
+    });
+    const image = await loadImage(buffer);
+    const surface = createCanvas(image.width, image.height);
+    const context = surface.getContext("2d");
+    context.drawImage(image, 0, 0);
+    const pixels = context.getImageData(0, 0, image.width, image.height).data;
+    for (let i = 0; i < pixels.length; i += 4) {
+      assert.ok(Math.max(pixels[i], pixels[i + 1], pixels[i + 2]) -
+        Math.min(pixels[i], pixels[i + 1], pixels[i + 2]) <= 1,
+      name + " default card contains a chromatic pixel");
+    }
+  }
   for (const [variant] of variants) {
     assert.ok(!fs.readFileSync(path.join(dir, `level-${variant}.png`)).equals(fs.readFileSync(path.join(dir, `level-up-${variant}.png`))), "level-up must differ from rank");
   }

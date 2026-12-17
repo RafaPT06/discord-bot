@@ -1,5 +1,6 @@
 const { SlashCommandBuilder, AttachmentBuilder, PermissionFlagsBits } = require("discord.js");
 const { createMemberEventCardBuffer } = require("../utils/levelCard");
+const { BRAND_COLORS } = require("../utils/brandColors");
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -30,7 +31,7 @@ module.exports = {
       avatarUrl: user.displayAvatarURL({ extension: "png", size: 256, forceStatic: true }),
       memberNumber: interaction.guild.memberCount,
       guildName: interaction.guild.name,
-      accentColor: member.displayColor || interaction.guild.members.me?.displayColor || 0x7c3aed,
+      accentColor: BRAND_COLORS.welcome,
     });
 
     const attachment = new AttachmentBuilder(image, { name: "welcome-preview.png" });
