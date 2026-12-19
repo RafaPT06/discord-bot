@@ -100,6 +100,45 @@ const STRICT_OWNER_COMMANDS = new Set([
   "simulate_backup",
 ]);
 
+// Some commands additionally enforce permissions in their own handlers rather
+// than in the global permission table. Keep this metadata read-only: it must
+// describe access, never grant it or change the execution checks below.
+const HANDLER_MANAGE_GUILD_COMMANDS = new Set([
+  "set_welcome_channel", "reset_welcome_channel",
+  "set_goodbye_channel", "reset_goodbye_channel",
+  "set_level_channel", "reset_level_channel",
+  "set_prefix", "set_card_background", "reset_card_background", "voice",
+]);
+const MODERATION_COMMANDS = new Set(["warn", "warnings", "clear_warnings"]);
+const HANDLER_OWNER_COMMANDS = new Set([
+  "maintenance", "simulate_deploy", "simulate_error", "simulate_roblox", "simulate_feed",
+]);
+
+function describeCommandAccess(name, raw = {}) {
+  if (STRICT_OWNER_COMMANDS.has(name) || HANDLER_OWNER_COMMANDS.has(name)) {
+    return { visibility: "owner", accessDescription: "Restricted to the bot owner." };
+  }
+  if (name === "edit_image") {
+    return { visibility: "restricted", accessDescription: "Bot owner or users explicitly approved through AI Image Access in the server dashboard." };
+  }
+  if (OWNER_COMMANDS.has(name)) {
+    return { visibility: "owner", accessDescription: "Bot owner by default; server-specific command permission overrides may apply." };
+  }
+  if (MODERATION_COMMANDS.has(name)) {
+    return { visibility: "admin", accessDescription: "Requires Discord's Moderate Members permission by default; server command permissions may vary." };
+  }
+  if (HANDLER_MANAGE_GUILD_COMMANDS.has(name) || MANAGE_GUILD_COMMANDS.has(name)) {
+    return { visibility: "admin", accessDescription: "Requires Manage Server or bot owner by default; command-specific restrictions or server permission overrides may apply." };
+  }
+  if (raw.default_member_permissions != null) {
+    return { visibility: "admin", accessDescription: "Restricted by the command's Discord permission settings." };
+  }
+  if (name === "suggest") {
+    return { visibility: "public", accessDescription: "Anyone can submit a suggestion; listing, approving and rejecting suggestions require Manage Server." };
+  }
+  return { visibility: "public", accessDescription: "Available to members by default; server-specific permissions may apply." };
+}
+
 function isOwner(interaction) {
   return interaction.user?.id === process.env.OWNER_ID;
 }
@@ -218,4 +257,4 @@ async function canRunCommand(interaction, commandName) {
   return info.allowed;
 }
 
-module.exports = { canRunCommand, explainCommandPermission, PUBLIC_COMMANDS, MANAGE_GUILD_COMMANDS, OWNER_COMMANDS, STRICT_OWNER_COMMANDS };
+module.exports = { canRunCommand, explainCommandPermission, describeCommandAccess, PUBLIC_COMMANDS, MANAGE_GUILD_COMMANDS, OWNER_COMMANDS, STRICT_OWNER_COMMANDS };

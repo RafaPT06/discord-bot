@@ -171,7 +171,10 @@ async function testPreviewAccents() {
   const filename = path.join(__dirname, '../src/web/api.js');
   const mod = { exports: {} };
   const rendered = [];
-  let previewHandler;
+  let previewHandler, commandsHandler;
+  const commandPolicy = { exports: {} };
+  const policyFile = path.join(__dirname, '../src/services/commandPerms.js');
+  vm.runInNewContext(fs.readFileSync(policyFile, 'utf8'), { module: commandPolicy, require: () => ({}) }, { filename: policyFile });
   const image = Buffer.from('preview');
   const app = {
     locals: {},
@@ -179,6 +182,11 @@ async function testPreviewAccents() {
     listen() {},
     ...Object.fromEntries(['get', 'put', 'post', 'patch', 'delete'].map(method => [
       method, (route, auth, handler) => {
+        if (route === '/api/commands') {
+          assert.equal(method, 'get');
+          assert.equal(auth, requireToken);
+          commandsHandler = handler;
+        }
         if (route === '/api/previews/:kind') {
           assert.equal(method, 'post');
           assert.equal(auth, requireToken);
@@ -200,6 +208,7 @@ async function testPreviewAccents() {
       if (name === 'express') return express;
       if (name === './apiAuth') return { requireToken };
       if (name === '../utils/brandColors') return { BRAND_COLORS };
+      if (name === '../services/commandPerms') return commandPolicy.exports;
       if (name === '../utils/levelCard') return {
         createMemberEventCardBuffer: render,
         createLevelCardBuffer: render,
@@ -207,7 +216,31 @@ async function testPreviewAccents() {
       return { registerRoutes() {} };
     },
   }, { filename });
-  mod.exports.startBotApi({});
+  const examples = [
+    ['set_bubble_status', 'owner'], ['set_backup_channel', 'owner'],
+    ['show_backup_channel', 'owner'], ['simulate_backup', 'owner'],
+    ['edit_image', 'restricted'], ['presence', 'owner'], ['roblox_status', 'owner'],
+    ['deploy_test', 'admin'], ['warn', 'admin'], ['clear_warnings', 'admin'],
+    ['warnings', 'admin'], ['feed_test', 'admin'], ['voice', 'admin'],
+    ['todo_add', 'admin'], ['set_card_background', 'admin'], ['set_level_channel', 'admin'],
+    ['suggest', 'public'], ['ping', 'public'], ['level', 'public'], ['new_command', 'admin', '8'],
+  ];
+  const commands = new Map(examples.map(([name, _visibility, permissions]) => [name, {
+    data: { toJSON: () => ({ name, description: `${name} description`, default_member_permissions: permissions }) },
+  }]));
+  mod.exports.startBotApi({ commands });
+  assert.equal(typeof commandsHandler, 'function');
+  let response;
+  commandsHandler({}, { json(value) { response = value; } });
+  assert.equal(response.total, examples.length);
+  for (const [name, visibility] of examples) {
+    const command = response.commands.find(entry => entry.name === name);
+    assert.equal(command.visibility, visibility, name);
+    assert.ok(command.accessDescription.length > 10, name);
+  }
+  assert.match(response.commands.find(entry => entry.name === 'edit_image').accessDescription, /explicitly approved/);
+  assert.match(response.commands.find(entry => entry.name === 'suggest').accessDescription, /Manage Server/);
+  console.log('Command access metadata regression tests passed');
   assert.equal(typeof previewHandler, 'function');
   for (const [kind, fallback] of [
     ['welcome', BRAND_COLORS.welcome],
