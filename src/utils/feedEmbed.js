@@ -1,8 +1,7 @@
-const { EmbedBuilder } = require("discord.js");
+const { baseEmbed } = require("./embeds");
 
 function buildFeedEmbed(title, description, level = 2) {
-  const e = new EmbedBuilder().setTitle(title).setDescription(description).setTimestamp(new Date());
-  return e;
+  return baseEmbed(title, Number(level) === 1 ? "danger" : "primary").setDescription(description);
 }
 
 module.exports = { buildFeedEmbed };

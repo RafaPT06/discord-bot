@@ -68,6 +68,14 @@ jobs:
           node --check src/commands/setup_channels.js
           node --check src/handlers/panelActionButtons.js
           node --check src/utils/panelPages.js
+          node --check src/utils/panelAccess.js
+          node --check src/utils/panelView.js
+          node --check src/commands/panel.js
+          node --check src/handlers/panelButtons.js
+          node --check src/handlers/panelSelect.js
+          node --check src/services/feed.js
+          node --check src/utils/feedEmbed.js
+          node --check scripts/test-private-panel.js
           node --check src/utils/helpPages.js
           node --check src/commands/help.js
           node --check src/handlers/helpButtons.js
@@ -109,3 +117,6 @@ jobs:
 
       - name: Test private command guide
         run: node scripts/test-help-guide.js
+
+      - name: Test private control panel
+        run: node scripts/test-private-panel.js

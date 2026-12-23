@@ -159,7 +159,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
         const { handleHelpSelect } = require("./handlers/helpButtons");
         return handleHelpSelect(interaction, client);
       }
-      if (interaction.customId === "panel_select") {
+      if (interaction.customId === "panel_select" || interaction.customId.startsWith("panel_select:")) {
         const { handlePanelSelect } = require("./handlers/panelSelect");
         return handlePanelSelect(interaction, client);
       }
