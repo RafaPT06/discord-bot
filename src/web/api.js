@@ -1,6 +1,7 @@
 const { resolveGuild } = require('./guildContext');
 const { serializeRole: normalizeGuildRole } = require('./rolePermissions');
 const { requireToken } = require('./apiAuth');
+const { secureApiHeaders, apiErrorHandler, sendApiError } = require('./apiResponseSecurity');
 const { registerRoutes: registerPanelDiagnosticsRoutes } = require('./panelDiagnosticsRoutes');
 const { registerRoutes: registerPanelActivityRoutes } = require('./panelActivityRoutes');
 const { registerRoutes: registerSystemChannelRoutes } = require('./systemChannelRoutes');
@@ -356,12 +357,14 @@ function startBotApi(client) {
   app.locals.meowzClient = client;
   const port = Number(process.env.PORT || process.env.BOT_API_PORT || 3001);
 
+  app.disable('x-powered-by');
+  app.use(secureApiHeaders);
   app.use(express.json());
 
   app.use((req, res, next) => {
     res.setHeader('Access-Control-Allow-Origin', process.env.WEBSITE_ORIGIN || '*');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
     if (req.method === 'OPTIONS') return res.sendStatus(204);
     return next();
   });
@@ -420,7 +423,7 @@ function startBotApi(client) {
       res.setHeader('Cache-Control', 'private, no-store, max-age=0');
       return res.send(image);
     } catch (err) {
-      return res.status(err.statusCode || 500).json({ ok: false, error: err.message || 'Could not render preview.' });
+      return sendApiError(res, err, 'Could not render preview.');
     }
   });
 
@@ -445,7 +448,7 @@ function startBotApi(client) {
       const ownerId = getBotOwnerId(client);
       res.json({ ok: true, ownerId, updatedAt: new Date().toISOString() });
     } catch (err) {
-      res.status(500).json({ ok: false, error: err.message || 'Could not resolve bot owner.' });
+      res.status(500).json({ ok: false, error: 'Could not resolve bot owner.' });
     }
   });
 
@@ -481,7 +484,7 @@ function startBotApi(client) {
         updatedAt: new Date().toISOString(),
       });
     } catch (err) {
-      res.status(500).json({ ok: false, error: err.message || 'Could not load guild channels.' });
+      res.status(500).json({ ok: false, error: 'Could not load guild channels.' });
     }
   });
 
@@ -493,7 +496,7 @@ function startBotApi(client) {
       const roles = await getDashboardRoles(guild);
       res.json({ ok: true, guildId: req.params.guildId, roles, total: roles.length, updatedAt: new Date().toISOString() });
     } catch (err) {
-      res.status(500).json({ ok: false, error: err.message || 'Could not load guild roles.' });
+      res.status(500).json({ ok: false, error: 'Could not load guild roles.' });
     }
   });
 
@@ -509,7 +512,7 @@ function startBotApi(client) {
       });
       res.json({ ok: true, guildId: req.params.guildId, rewards, total: rewards.length, updatedAt: new Date().toISOString() });
     } catch (err) {
-      res.status(err.statusCode || 500).json({ ok: false, error: err.message || 'Could not load level rewards.' });
+      sendApiError(res, err, 'Could not load level rewards.');
     }
   });
 
@@ -524,7 +527,7 @@ function startBotApi(client) {
       const reward = await setLevelReward(req.params.guildId, req.body?.level, role.id);
       res.json({ ok: true, guildId: req.params.guildId, reward: { ...reward, roleName: role.name, roleEditable: role.editable }, updatedAt: new Date().toISOString() });
     } catch (err) {
-      res.status(err.statusCode || 500).json({ ok: false, error: err.message || 'Could not save level reward.' });
+      sendApiError(res, err, 'Could not save level reward.');
     }
   });
 
@@ -535,7 +538,7 @@ function startBotApi(client) {
       const removed = await deleteLevelReward(req.params.guildId, req.params.level);
       res.json({ ok: true, guildId: req.params.guildId, level: Number(req.params.level), removed, updatedAt: new Date().toISOString() });
     } catch (err) {
-      res.status(err.statusCode || 500).json({ ok: false, error: err.message || 'Could not delete level reward.' });
+      sendApiError(res, err, 'Could not delete level reward.');
     }
   });
 
@@ -560,7 +563,7 @@ function startBotApi(client) {
         updatedAt: new Date().toISOString(),
       });
     } catch (err) {
-      res.status(500).json({ ok: false, error: err.message || 'Could not load image access.' });
+      res.status(500).json({ ok: false, error: 'Could not load image access.' });
     }
   });
 
@@ -589,7 +592,7 @@ function startBotApi(client) {
       await addEditImageAccessUser(req.params.guildId, userId, req.body?.addedBy || null);
       res.json({ ok: true, guildId: req.params.guildId, userId, updatedAt: new Date().toISOString() });
     } catch (err) {
-      res.status(500).json({ ok: false, error: err.message || 'Could not add image access user.' });
+      res.status(500).json({ ok: false, error: 'Could not add image access user.' });
     }
   });
 
@@ -606,7 +609,7 @@ function startBotApi(client) {
       const removed = await removeEditImageAccessUser(req.params.guildId, userId);
       res.json({ ok: true, guildId: req.params.guildId, userId, removed, updatedAt: new Date().toISOString() });
     } catch (err) {
-      res.status(500).json({ ok: false, error: err.message || 'Could not remove image access user.' });
+      res.status(500).json({ ok: false, error: 'Could not remove image access user.' });
     }
   });
 
@@ -630,7 +633,7 @@ function startBotApi(client) {
         updatedAt: new Date().toISOString(),
       });
     } catch (err) {
-      res.status(err.statusCode || 500).json({ ok: false, error: err.message || 'Could not load leveling settings.' });
+      sendApiError(res, err, 'Could not load leveling settings.');
     }
   });
 
@@ -653,7 +656,7 @@ function startBotApi(client) {
         updatedAt: new Date().toISOString(),
       });
     } catch (err) {
-      res.status(err.statusCode || 500).json({ ok: false, error: err.message || 'Could not save leveling settings.' });
+      sendApiError(res, err, 'Could not save leveling settings.');
     }
   });
 
@@ -682,7 +685,7 @@ function startBotApi(client) {
         updatedAt: new Date().toISOString(),
       });
     } catch (err) {
-      res.status(err.statusCode || 500).json({ ok: false, error: err.message || 'Could not load welcome settings.' });
+      sendApiError(res, err, 'Could not load welcome settings.');
     }
   });
 
@@ -710,7 +713,7 @@ function startBotApi(client) {
         updatedAt: new Date().toISOString(),
       });
     } catch (err) {
-      res.status(err.statusCode || 500).json({ ok: false, error: err.message || 'Could not save welcome settings.' });
+      sendApiError(res, err, 'Could not save welcome settings.');
     }
   });
 
@@ -734,7 +737,7 @@ function startBotApi(client) {
         updatedAt: new Date().toISOString(),
       });
     } catch (err) {
-      res.status(err.statusCode || 500).json({ ok: false, error: err.message || 'Could not load log settings.' });
+      sendApiError(res, err, 'Could not load log settings.');
     }
   });
 
@@ -758,7 +761,7 @@ function startBotApi(client) {
         updatedAt: new Date().toISOString(),
       });
     } catch (err) {
-      res.status(err.statusCode || 500).json({ ok: false, error: err.message || 'Could not save log settings.' });
+      sendApiError(res, err, 'Could not save log settings.');
     }
   });
 
@@ -784,7 +787,7 @@ function startBotApi(client) {
         updatedAt: new Date().toISOString(),
       });
     } catch (err) {
-      res.status(err.statusCode || 500).json({ ok: false, error: err.message || 'Could not load moderation settings.' });
+      sendApiError(res, err, 'Could not load moderation settings.');
     }
   });
 
@@ -810,7 +813,7 @@ function startBotApi(client) {
         updatedAt: new Date().toISOString(),
       });
     } catch (err) {
-      res.status(err.statusCode || 500).json({ ok: false, error: err.message || 'Could not save moderation settings.' });
+      sendApiError(res, err, 'Could not save moderation settings.');
     }
   });
 
@@ -825,7 +828,7 @@ function startBotApi(client) {
       });
       return res.json(data);
     } catch (err) {
-      return res.status(err.statusCode || 500).json({ ok: false, error: err.message || 'Could not run dashboard simulation.' });
+      return sendApiError(res, err, 'Could not run dashboard simulation.');
     }
   });
 
@@ -837,7 +840,7 @@ function startBotApi(client) {
       const users = await searchGuildUsers(client, guild, req.query.q || req.query.query || '', req.query.limit || 10);
       res.json({ ok: true, guildId: req.params.guildId, users, total: users.length, updatedAt: new Date().toISOString() });
     } catch (err) {
-      res.status(500).json({ ok: false, error: err.message || 'Could not search guild users.' });
+      res.status(500).json({ ok: false, error: 'Could not search guild users.' });
     }
   });
 
@@ -860,7 +863,7 @@ function startBotApi(client) {
         updatedAt: new Date().toISOString(),
       });
     } catch (err) {
-      res.status(500).json({ ok: false, error: err.message || 'Could not load moderation access.' });
+      res.status(500).json({ ok: false, error: 'Could not load moderation access.' });
     }
   });
 
@@ -877,7 +880,7 @@ function startBotApi(client) {
       await addModerationBypassUser(req.params.guildId, userId, req.body?.addedBy || null);
       res.json({ ok: true, guildId: req.params.guildId, userId, updatedAt: new Date().toISOString() });
     } catch (err) {
-      res.status(500).json({ ok: false, error: err.message || 'Could not add moderation bypass user.' });
+      res.status(500).json({ ok: false, error: 'Could not add moderation bypass user.' });
     }
   });
 
@@ -890,7 +893,7 @@ function startBotApi(client) {
       const removed = await removeModerationBypassUser(req.params.guildId, userId);
       res.json({ ok: true, guildId: req.params.guildId, userId, removed, updatedAt: new Date().toISOString() });
     } catch (err) {
-      res.status(500).json({ ok: false, error: err.message || 'Could not remove moderation bypass user.' });
+      res.status(500).json({ ok: false, error: 'Could not remove moderation bypass user.' });
     }
   });
 
@@ -930,6 +933,8 @@ function startBotApi(client) {
   registerPanelDiagnosticsRoutes(app);
   registerPanelActivityRoutes(app);
   registerSystemChannelRoutes(app);
+
+  app.use(apiErrorHandler);
 
   app.listen(port, '0.0.0.0', () => {
     console.log(`Bot API running on port ${port}`);
