@@ -60,7 +60,7 @@ const plain = value => JSON.parse(JSON.stringify(value));
     "./panelAccess": { PAGE_INFO: { diag: {}, channels: {} }, visiblePages: () => ["diag", "channels"] },
     os: {}, perf_hooks: {}, "../db/pool": { pool },
     "../services/maintenance": {}, "../services/panelEvents": {},
-    "../services/backupPolicy": {}, "../services/panelDiagnostics": diagnostics,
+    "../services/backupPolicy": {}, "../services/panelDiagnostics": diagnostics, "../services/panelActivity": {},
   });
   const discord = await pages.buildPanelEmbed(client, guildId, "diag");
   const permissions = discord.fields.find(field => field.name === "Bot permissions").value;

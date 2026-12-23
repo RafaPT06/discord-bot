@@ -2,6 +2,7 @@ const { resolveGuild } = require('./guildContext');
 const { serializeRole: normalizeGuildRole } = require('./rolePermissions');
 const { requireToken } = require('./apiAuth');
 const { registerRoutes: registerPanelDiagnosticsRoutes } = require('./panelDiagnosticsRoutes');
+const { registerRoutes: registerPanelActivityRoutes } = require('./panelActivityRoutes');
 const { describeCommandAccess } = require('../services/commandPerms');
 const { registerRoutes: registerAvatarTrackerRoutes } = require('./avatarTrackerRoutes');
 const { registerRoutes: registerRoleCreationRoutes } = require('./roleCreationPatch');
@@ -926,6 +927,7 @@ function startBotApi(client) {
   registerServerLayoutDashboardRoutes(app);
   registerAvatarTrackerRoutes(app);
   registerPanelDiagnosticsRoutes(app);
+  registerPanelActivityRoutes(app);
 
   app.listen(port, '0.0.0.0', () => {
     console.log(`Bot API running on port ${port}`);
