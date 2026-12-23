@@ -6,6 +6,7 @@ const { pool } = require("../db/pool");
 const { getMaintenanceEnabled } = require("../services/maintenance");
 const { listPanelEvents } = require("../services/panelEvents");
 const { isTrustedBackupTarget } = require("../services/backupPolicy");
+const { readSystemDestinations, readPanelDiagnostics } = require("../services/panelDiagnostics");
 
 const PAGES = Object.keys(PAGE_INFO);
 
@@ -43,11 +44,6 @@ async function eventLoopLagMs() {
   return Math.max(0, Math.round(performance.now() - start));
 }
 
-async function getChannelSetting(table, guildId) {
-  const { rows } = await pool.query(`SELECT channel_id, enabled FROM ${table} WHERE guild_id=$1`, [guildId]);
-  return rows?.[0] || null;
-}
-
 async function getBackupSetting(guildId) {
   const { rows } = await pool.query("SELECT channel_id, enabled, last_sent_at, created_at, updated_at FROM backup_channel_settings WHERE guild_id=$1", [guildId]);
   return rows?.[0] || null;
@@ -74,21 +70,23 @@ function settingText(row) {
   return `<#${row.channel_id}> · ${row.enabled ? "Enabled" : "Disabled"}`;
 }
 
-async function channelFields(guildId, owner) {
-  const sources = [
-    ["Deploy notifications", () => getChannelSetting("deploy_channel_settings", guildId)],
-    ["Roblox alerts", () => getChannelSetting("roblox_alert_settings", guildId)],
-    ["Error alerts", () => getChannelSetting("error_alert_settings", guildId)],
-    ["Bot feed", () => getFeedSetting(guildId)],
-  ];
-  if (owner) sources.push(["Full backups", () => getBackupSetting(guildId)]);
-  return Promise.all(sources.map(async ([name, read]) => {
-    const row = await read().catch(() => undefined);
-    const value = settingText(row);
-    return { name, value: name === "Full backups" && row?.enabled && !isTrustedBackupTarget(guildId, row.channel_id)
-      ? `<#${row.channel_id}> · Blocked`
-      : name === "Bot feed" && row?.channel_id ? value + ` · Level ${row.level || 2}` : value };
-  }));
+function formatSystemDestination(row) {
+  if (row.state === "unavailable") return "Unavailable";
+  if (row.state === "not_configured") return "Not configured";
+  const value = `<#${row.channelId}> · ${row.state === "enabled" ? "Enabled" : "Disabled"}`;
+  return row.key === "feed" ? value + ` · Level ${row.level}` : value;
+}
+
+async function channelFields(guildId, owner, destinations) {
+  const rows = destinations || await readSystemDestinations(guildId);
+  const fields = rows.map(row => ({ name: row.label, value: formatSystemDestination(row) }));
+  if (owner) {
+    const row = await getBackupSetting(guildId).catch(() => undefined);
+    const value = row?.enabled && row?.channel_id && !isTrustedBackupTarget(guildId, row.channel_id)
+      ? `<#${row.channel_id}> · Blocked` : settingText(row);
+    fields.push({ name: "Full backups", value });
+  }
+  return fields;
 }
 
 function eventLine(row) {
@@ -142,28 +140,18 @@ async function buildDiagnosticsPage(client, guildId, owner) {
   const e = base("Diagnostics");
   const missing = owner ? ["BOT_TOKEN", "OWNER_ID", "DATABASE_URL"].filter(k => !process.env[k]) : [];
 
-  let permsText = "n/a";
-  try {
-    const g = client.guilds.cache.get(guildId);
-    const me = g?.members?.me;
-    if (me) {
-      const perms = me.permissions;
-      const need = [
-        ["View Channels", "ViewChannel"],
-        ["Send Messages", "SendMessages"],
-        ["Embed Links", "EmbedLinks"],
-        ["Attach Files", "AttachFiles"],
-        ["Manage Channels", "ManageChannels"],
-      ];
-      const missingPerms = need.filter(([_, f]) => !perms.has(f)).map(([n]) => n);
-      permsText = missingPerms.length ? `Missing: ${missingPerms.join(", ")}` : "OK";
-    }
-  } catch {}
+  const diagnostics = await readPanelDiagnostics(client, guildId);
+  const missingPermissions = diagnostics.permissions.filter(item => item.granted === false).map(item => item.label);
+  const unknownPermissions = diagnostics.permissions.some(item => item.granted === null);
+  const permsText = [
+    missingPermissions.length ? `Missing: ${missingPermissions.join(", ")}` : "",
+    unknownPermissions ? "Some permissions unavailable" : "",
+  ].filter(Boolean).join(" · ") || "OK";
 
-  const checks = await channelFields(guildId, owner);
+  const checks = await channelFields(guildId, owner, diagnostics.destinations);
   e.setDescription("Check the bot's server-level permissions and saved channel settings. This does not verify delivery or channel-specific overrides.");
   e.addFields(
-    { name: "Commands loaded", value: String(client.commands?.size || 0), inline: true },
+    { name: "Commands loaded", value: String(diagnostics.commandCount ?? "Unavailable"), inline: true },
     { name: "Bot permissions", value: permsText, inline: false },
     { name: "Saved destinations", value: checks.map(item => `${item.name}: ${item.value}`).join("\n"), inline: false },
   );
