@@ -155,6 +155,10 @@ client.on(Events.InteractionCreate, async (interaction) => {
     }
 
     if (interaction.isStringSelectMenu()) {
+      if (interaction.customId.startsWith("help_select:")) {
+        const { handleHelpSelect } = require("./handlers/helpButtons");
+        return handleHelpSelect(interaction, client);
+      }
       if (interaction.customId === "panel_select") {
         const { handlePanelSelect } = require("./handlers/panelSelect");
         return handlePanelSelect(interaction, client);
@@ -175,7 +179,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       }
       if (kind === "help") {
         const { handleHelpButton } = require("./handlers/helpButtons");
-        return handleHelpButton(interaction);
+        return handleHelpButton(interaction, client);
       }
       if (kind === "panel") {
         const { handlePanelButton } = require("./handlers/panelButtons");

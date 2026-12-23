@@ -1,114 +1,229 @@
-const { EmbedBuilder } = require("discord.js");
+const {
+  ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder,
+  InteractionContextType, StringSelectMenuBuilder, escapeMarkdown,
+} = require("discord.js");
+const { BRAND_COLORS } = require("./brandColors");
+const { describeCommandAccess, getHelpCommandPermissions } = require("../services/commandPerms");
+const { getGuildPrefix } = require("../services/prefixSettings");
+const { PREFIX_SUPPORTED } = require("../services/prefixCommands");
 
-function buildFunText() {
-  return [
-    "**Fun / Social**",
-    "• `/compliment [user]` — send a random compliment",
-    "• `/roast [user]` — roast someone",
-    "• `/mimic <text>` — alternating case",
-    "• `/cat` — random cat",
-    "• `/crazy` — classic copypasta",
-    "• `/8ball <question>` — magic 8-ball",
-    "• `/would_you_rather` — random question",
-    "• `/fact` — random fact",
-    "• `/trivia` — trivia question",
-    "• `/poll` — create a poll",
-    "• `/edit_image <image> <prompt>` — edit an image with OpenAI",
-    "• `/roblox_profile`, `/roblox_avatar`, `/roblox_game` — Roblox utilities",
-    "• `/ping` — bot latency",
-    "",
-    "**Leveling / Profile**",
-    "• `/level [user]` — image level card",
-    "• `/leaderboard` — image XP leaderboard",
-    "• `/profile [user]` — image profile card",
-    "• `/stats [user]` — image stats card",
-    "• `/achievements [user]` — unlocked achievements image",
-    "",
-    "**DM Slash Commands**",
-    "These slash commands can be used in DMs:",
-    "`/help`, `/ping`, `/cat`, `/crazy`, `/mimic`, `/compliment`, `/roast`, `/8ball`, `/would_you_rather`, `/fact`, `/trivia`, `/poll`, `/roblox_profile`, `/roblox_avatar`, `/roblox_game`",
-    "",
-    "**Prefix Commands**",
-    "These work in servers with the configured prefix, usually `.`:",
-    "• `.help`, `.ping`, `.cat`, `.crazy`",
-    "• `.8ball <question>`, `.would_you_rather` / `.wyr`, `.fact`, `.trivia`",
-    "• `.mimic <text>`, `.compliment [@user]`, `.roast [@user]`",
-    "• `.level [@user]`, `.profile [@user]`, `.stats [@user]`, `.achievements [@user]`, `.leaderboard`",
-    "• `.poll question | option1 | option2`, `.quote random/list/save <text>`, `.suggest <text>`",
-    "• `.set_welcome_channel #channel`, `.set_goodbye_channel #channel`, `.set_level_channel #channel`, `.set_prefix <prefix>`",
-    "",
-    "**System (Restricted)**",
-    "• `/panel` — control panel (Manage Server / Owner)",
-    "",
-    "Use the buttons below to view Admin/Owner pages.",
-  ].join("\n");
+const WEBSITE = "https://meowz.up.railway.app";
+const PAGE_INFO = {
+  start: ["Getting started", "Find commands, text shortcuts and setup links"],
+  social: ["Community & fun", "Entertainment, polls, quotes and suggestions"],
+  leveling: ["Levels & profiles", "XP, rank, profiles and achievements"],
+  roblox: ["Roblox", "Profiles, avatars, games and friends"],
+  tools: ["Utilities", "Bot latency, image editing and other tools"],
+  moderation: ["Moderation", "Member warnings and moderation settings"],
+  settings: ["Server settings", "Welcome, leveling, channels and voice"],
+  management: ["Admin tools", "Permissions, content, diagnostics and tests"],
+  owner: ["Owner tools", "Bot-wide controls and backups"],
+  text: ["Text commands", "Shortcuts using the current server prefix"],
+};
+const SOCIAL = new Set(["compliment", "roast", "mimic", "cat", "crazy", "poll", "quote", "suggest", "8ball", "would_you_rather", "fact", "trivia"]);
+const LEVELING = new Set(["level", "leaderboard", "profile", "stats", "achievements"]);
+const MODERATION = new Set(["warn", "warnings", "clear_warnings"]);
+const HANDLER_MANAGERS = new Set([
+  "add_compliment", "add_roast", "remove_compliment", "remove_roast",
+  "perm_add_role", "perm_clear", "perm_list", "perm_set", "perm_show",
+  "reset_deploy_channel", "set_deploy_channel", "show_deploy_channel",
+  "reset_card_background", "set_card_background", "reset_goodbye_channel",
+  "reset_level_channel", "reset_welcome_channel", "set_goodbye_channel",
+  "set_level_channel", "set_prefix", "set_welcome_channel", "setup_channels",
+  "todo_add", "todo_done", "todo_list", "edit_image_access", "voice",
+]);
+// These public global commands have server-only handlers.
+const GUILD_ONLY_PUBLIC = new Set(["quote", "suggest"]);
+const OPEN_ID = "help:open";
+const SELECT_PREFIX = "help_select:";
+
+function category(name, access) {
+  if (access === "owner") return "owner";
+  if (SOCIAL.has(name)) return "social";
+  if (LEVELING.has(name)) return "leveling";
+  if (MODERATION.has(name)) return "moderation";
+  if (name.startsWith("roblox_")) return "roblox";
+  if (name === "voice" || name === "setup_channels" || name === "starboard" ||
+      /^(set|show|reset)_(?!backup)/.test(name) ||
+      /^simulate_(welcome|goodbye|level_up)$/.test(name)) return "settings";
+  return access === "admin" ? "management" : "tools";
 }
 
-function buildAdminText() {
-  return [
-    "**Admin Page (Restricted)**",
-    "Default: requires Manage Server (or a custom `/perm_set`).",
-    "",
-    "**System**",
-    "• `/panel` — control panel + diagnostics + logs",
-    "• `/setup_channels` — create bot category + channels",
-    "",
-    "**Channels / Settings**",
-    "• `/set_deploy_channel` / `/show_deploy_channel` / `/reset_deploy_channel`",
-    "• `/set_feed_channel` / `/show_feed_channel` / `/reset_feed_channel` / `/feed_level` / `/feed_test`",
-    "• `/set_roblox_alert_channel` / `/show_roblox_alert_channel` / `/reset_roblox_alert_channel`",
-    "• `/set_level_channel` / `/show_level_channel` / `/reset_level_channel`",
-    "• `/set_error_alert_channel` / `/show_error_alert_channel` / `/reset_error_alert_channel` / `/test_error_alert`",
-    "",
-    "**Content**",
-    "• `/add_compliment` / `/remove_compliment` / `/list_compliments`",
-    "• `/add_roast` / `/remove_roast` / `/list_roasts`",
-    "",
-    "**TODOs**",
-    "• `/todo_add` / `/todo_list` / `/todo_done`",
-    "",
-    "**Permissions**",
-    "• `/perm_set` / `/perm_add_role` / `/perm_show` / `/perm_list` / `/perm_clear` / `/permissions_check`",
-    "",
-    "**Deploy**",
-    "• `/deploy_test` — test deploy notification",
-    "• `/starboard set/status/disable` — configure starboard",
-    "• `/suggest list/approve/reject` — manage suggestions",
-  ].join("\n");
+function code(value) {
+  // A custom prefix can contain Markdown punctuation. Keep it literal in help.
+  const clean = String(value).replace(/[\r\n]/g, " ");
+  return clean.includes("`") ? escapeMarkdown(clean) : "`" + clean + "`";
 }
 
-function buildOwnerText() {
-  return [
-    "**Owner Page (Restricted)**",
-    "",
-    "**Owner Controls**",
-    "• `/set_backup_channel` / `/show_backup_channel` / `/reset_backup_channel` / `/test_backup` — full backups (strict owner-only)",
-    "• `/maintenance <on|off|status>` — maintenance mode",
-    "• `/roblox_status` — Roblox status (owner-only by default)",
-    "",
-    "**Simulation Tools**",
-    "• `/simulate_deploy`",
-    "• `/simulate_error`",
-    "• `/simulate_backup`",
-    "• `/simulate_roblox`",
-    "• `/simulate_feed`",
-  ].join("\n");
-}
-
-function buildHelpEmbed(page) {
-  const p = (page || "fun").toLowerCase();
-  const embed = new EmbedBuilder().setTitle("Commands");
-  if (p === "admin") {
-    embed.setTitle("Commands — Admin");
-    embed.setDescription(buildAdminText());
-  } else if (p === "owner") {
-    embed.setTitle("Commands — Owner");
-    embed.setDescription(buildOwnerText());
-  } else {
-    embed.setTitle("Commands — Fun");
-    embed.setDescription(buildFunText());
+function defaultDiscordAccess(interaction, raw) {
+  if (raw.default_member_permissions == null) return true;
+  try {
+    const bits = BigInt(raw.default_member_permissions);
+    return bits === 0n ? Boolean(interaction.memberPermissions?.has("Administrator")) :
+      Boolean(interaction.memberPermissions?.has(bits));
+  } catch {
+    return false;
   }
-  return embed;
 }
 
-module.exports = { buildHelpEmbed };
+function compatibleContext(interaction, raw) {
+  if (interaction.guildId) return !raw.contexts || raw.contexts.includes(InteractionContextType.Guild);
+  if (raw.dm_permission === false || GUILD_ONLY_PUBLIC.has(raw.name)) return false;
+  if (!raw.contexts) return true;
+  return raw.contexts.includes(interaction.context ?? InteractionContextType.BotDM);
+}
+
+function entriesFrom(client) {
+  return Array.from(client.commands?.values() || []).flatMap(cmd => {
+    try {
+      const raw = cmd.data.toJSON();
+      return raw?.name && raw?.description ? [raw] : [];
+    } catch {
+      // One invalid registration should not break the entire guide.
+      return [];
+    }
+  }).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function commandLine(raw, managesGuild) {
+  let name = "/" + raw.name;
+  let description = raw.description;
+  if (raw.name === "quote") {
+    name += " random";
+    description = managesGuild ? "Browse quotes; save, list or remove them too." : "Browse quotes; save or list them too.";
+  }
+  if (raw.name === "suggest") {
+    name += " add";
+    description = managesGuild ? "Submit suggestions; use list, approve or reject to manage them." : "Submit a suggestion.";
+  }
+  return code(name) + " — " + description;
+}
+
+function prefixLines(interaction, prefix, { shared = false } = {}) {
+  const owner = Boolean(interaction.user?.id && interaction.user.id === process.env.OWNER_ID);
+  const canManage = Boolean(interaction.guildId && (owner || interaction.memberPermissions?.has("ManageGuild")));
+  return Array.from(PREFIX_SUPPORTED.values())
+    .filter(info => (interaction.guildId || info.dm) && (!info.admin || (!shared && canManage)))
+    .map(info => code(prefix + info.usage));
+}
+
+async function loadGuide(interaction, client) {
+  const owner = Boolean(interaction.user?.id && interaction.user.id === process.env.OWNER_ID);
+  const managesGuild = Boolean(interaction.memberPermissions?.has("ManageGuild"));
+  const canManage = Boolean(interaction.guildId && (owner || managesGuild));
+  const candidates = entriesFrom(client).filter(raw => {
+    const { visibility } = describeCommandAccess(raw.name, raw);
+    if (!compatibleContext(interaction, raw) || !defaultDiscordAccess(interaction, raw)) return false;
+    // Keep the owner category undiscoverable to other users, even if an
+    // individual owner-default command can be delegated by a custom override.
+    if (visibility === "owner" && !owner) return false;
+    if (HANDLER_MANAGERS.has(raw.name) && !canManage) return false;
+    return true;
+  });
+  const [{ allowed, partial }, prefix] = await Promise.all([
+    getHelpCommandPermissions(interaction, candidates.map(raw => raw.name)),
+    getGuildPrefix(interaction.guildId),
+  ]);
+  const pages = Object.fromEntries(Object.keys(PAGE_INFO).map(page => [page, []]));
+  for (const raw of candidates) {
+    if (!allowed.has(raw.name) || raw.name === "help") continue;
+    const { visibility } = describeCommandAccess(raw.name, raw);
+    pages[category(raw.name, visibility)].push(commandLine(raw, managesGuild));
+  }
+  pages.text = prefixLines(interaction, prefix);
+
+  return { pages, prefix, canManage, partial, allowed, guild: Boolean(interaction.guildId) };
+}
+
+function helpEmbed(title, description) {
+  return new EmbedBuilder().setColor(BRAND_COLORS.primary).setTitle(title).setDescription(description);
+}
+
+function links(canManage) {
+  const row = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel("Documentation").setURL(WEBSITE + "/docs"),
+  );
+  if (canManage) row.addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel("Dashboard").setURL(WEBSITE + "/dashboard"));
+  return row;
+}
+
+// Split long categories into bounded select options, preserving every command.
+function pageChunks(lines) {
+  const chunks = [];
+  let current = [];
+  let length = 0;
+  for (const line of lines) {
+    if (current.length && length + line.length + 1 > 3200) {
+      chunks.push(current.join("\n"));
+      current = [];
+      length = 0;
+    }
+    current.push(line);
+    length += line.length + 1;
+  }
+  if (current.length) chunks.push(current.join("\n"));
+  return chunks;
+}
+
+async function buildHelpPayload(interaction, client, requested = "start") {
+  const guide = await loadGuide(interaction, client);
+  const pages = new Map([["start", { title: PAGE_INFO.start[0], description: PAGE_INFO.start[1] }]]);
+  for (const [key, lines] of Object.entries(guide.pages)) {
+    if (!lines.length) continue;
+    const chunks = pageChunks(lines);
+    chunks.forEach((body, index) => {
+      const [title, description] = PAGE_INFO[key];
+      const part = chunks.length > 1 ? ` (${index + 1}/${chunks.length})` : "";
+      pages.set(index ? `${key}:${index}` : key, { title: title + part, description, body });
+    });
+  }
+  const active = pages.has(requested) ? requested : "start";
+  const page = pages.get(active);
+  const intro = [
+    guide.guild ? "Choose a category to explore commands in this server." : "Choose a category to explore commands available in direct messages.",
+    "",
+    "**Try a command**",
+    ...(guide.allowed.has("ping") ? [code("/ping") + " — check Meowz's latency."] : []),
+    ...(guide.allowed.has("cat") ? [code("/cat") + " — get a random cat."] : []),
+    code(guide.prefix + "help") + " — use text shortcuts.",
+    "",
+    "**Your guide**",
+    ...Array.from(pages.entries()).filter(([id]) => id !== "start" && !id.includes(":"))
+      .map(([, item]) => "**" + item.title.replace(/ \(\d+\/\d+\)$/, "") + "** — " + item.description),
+  ];
+  if (guide.canManage) intro.push("", "Open the dashboard to configure your server, then run its Setup check to review saved settings.");
+  const footer = guide.partial
+    ? "Some permissions could not be checked. Restricted commands may be missing."
+    : "Based on current Meowz access and default Discord permissions. Server overrides and command checks may still apply.";
+  const embed = helpEmbed("Meowz · " + page.title, active === "start" ? intro.join("\n") : page.body)
+    .setFooter({ text: active === "text" ? "Text shortcuts have their own permission rules." : footer });
+  const menu = new StringSelectMenuBuilder()
+    .setCustomId(SELECT_PREFIX + interaction.user.id)
+    .setPlaceholder("Choose a command category")
+    .addOptions(Array.from(pages.entries()).map(([value, item]) => ({
+      label: item.title,
+      description: item.description,
+      value,
+      default: value === active,
+    })));
+  return { embeds: [embed], components: [new ActionRowBuilder().addComponents(menu), links(guide.canManage)], allowedMentions: { parse: [] } };
+}
+
+async function buildPrefixHelpPayload(interaction) {
+  const prefix = await getGuildPrefix(interaction.guildId);
+  const embed = helpEmbed("Meowz · Text commands", [
+    "Use these public shortcuts, or open a private guide for slash commands and server tools.",
+    "",
+    ...prefixLines(interaction, prefix, { shared: true }),
+  ].join("\n"));
+  return {
+    embeds: [embed],
+    components: [new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setStyle(ButtonStyle.Secondary).setCustomId(OPEN_ID).setLabel("Open command guide"),
+      new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel("Documentation").setURL(WEBSITE + "/docs"),
+    )],
+    allowedMentions: { parse: [] },
+  };
+}
+
+module.exports = { buildHelpPayload, buildPrefixHelpPayload, OPEN_ID, SELECT_PREFIX };

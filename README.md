@@ -4,7 +4,7 @@ A modular Discord bot built for automation, monitoring, and admin tooling.
 
 ## Main UI
 
-- `/help` — Interactive help with tabs (Fun / Admin / Owner)
+- `/help` — Private command guide with categories, current text prefix, and access-aware command discovery. Text-prefix help remains public and opens the private guide on request.
 - `/panel` — Control panel with buttons (Overview / Channels / Diag / Feed / Perms / Sim)
 
 ## Public Commands
