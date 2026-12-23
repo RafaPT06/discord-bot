@@ -280,3 +280,145 @@ async function testPreviewAccents() {
   console.log('Preview route accent regression tests passed');
 }
 testPreviewAccents().catch(error => { console.error(error); process.exitCode = 1; });
+
+// Exercise the real settings module through startBotApi, with only the domain
+// services and unrelated route modules stubbed. No Discord or database writes.
+async function testCoreSettingsRoutes() {
+  const cases = [
+    {
+      path: 'leveling', service: 'Level', label: 'leveling',
+      defaults: { enabled: true, channelId: null, xpPerMessage: 15, cooldownSeconds: 60, stackRoles: true, updatedAt: null },
+      row: { enabled: false, channel_id: 'channel', xp_min: '42', cooldown_seconds: 120, stack_roles: false, updated_at: 'saved' },
+      expected: { enabled: false, channelId: 'channel', xpPerMessage: 42, cooldownSeconds: 120, stackRoles: false, updatedAt: 'saved' },
+    },
+    {
+      path: 'welcome', service: 'Welcome', label: 'welcome',
+      defaults: { welcomeEnabled: true, goodbyeEnabled: true, welcomeChannelId: null, goodbyeChannelId: null, welcomeMessage: '', goodbyeMessage: '', welcomeStyle: 'Custom Card (Modern)', goodbyeStyle: 'Text only', showMember: true, showAvatar: true, updatedAt: null },
+      row: { welcome_enabled: false, goodbye_enabled: false, welcome_channel_id: 'welcome', goodbye_channel_id: 'goodbye', welcome_message: 'Hello', goodbye_message: 'Bye', welcome_style: 'Text only', goodbye_style: 'Custom Card (Modern)', show_member: false, show_avatar: false, updated_at: 'saved' },
+      expected: { welcomeEnabled: false, goodbyeEnabled: false, welcomeChannelId: 'welcome', goodbyeChannelId: 'goodbye', welcomeMessage: 'Hello', goodbyeMessage: 'Bye', welcomeStyle: 'Text only', goodbyeStyle: 'Custom Card (Modern)', showMember: false, showAvatar: false, updatedAt: 'saved' },
+    },
+    {
+      path: 'logs', service: 'Log', label: 'log',
+      defaults: { enabled: false, channelId: null, messageEvents: true, memberEvents: true, moderationEvents: true, voiceEvents: false, updatedAt: null },
+      row: { enabled: true, channel_id: 'logs', message_events: false, member_events: false, moderation_events: false, voice_events: true, updated_at: 'saved' },
+      expected: { enabled: true, channelId: 'logs', messageEvents: false, memberEvents: false, moderationEvents: false, voiceEvents: true, updatedAt: 'saved' },
+    },
+    {
+      path: 'moderation', service: 'Moderation', label: 'moderation',
+      defaults: { enabled: false, warningsEnabled: true, automodEnabled: false, modLogChannelId: null, blockedWords: '', antiSpam: false, linkFilter: false, inviteFilter: false, updatedAt: null },
+      row: { enabled: true, warnings_enabled: false, automod_enabled: true, mod_log_channel_id: 'modlog', blocked_words: 'word', anti_spam: true, link_filter: true, invite_filter: true, updated_at: 'saved' },
+      expected: { enabled: true, warningsEnabled: false, automodEnabled: true, modLogChannelId: 'modlog', blockedWords: 'word', antiSpam: true, linkFilter: true, inviteFilter: true, updatedAt: 'saved' },
+    },
+  ];
+
+  const calls = [];
+  let row = {}, failure = null;
+  const services = {};
+  for (const { service } of cases) {
+    for (const action of ['get', 'update']) {
+      const key = action + service + 'Settings';
+      services[key] = async (...args) => {
+        calls.push([key, ...args]);
+        if (failure) throw failure;
+        return row;
+      };
+    }
+  }
+
+  const handlers = new Map();
+  const app = {
+    locals: {},
+    disable() {},
+    use() {},
+    listen() {},
+    ...Object.fromEntries(['get', 'put', 'post', 'patch', 'delete'].map(method => [
+      method, (route, auth, handler) => {
+        const key = method + ' ' + route;
+        assert(!handlers.has(key), 'Duplicate route: ' + key);
+        handlers.set(key, { auth, handler });
+      },
+    ])),
+  };
+  const express = () => app;
+  express.json = () => () => {};
+
+  function loadModule(filename, imports) {
+    const mod = { exports: {} };
+    vm.runInNewContext(fs.readFileSync(filename, 'utf8'), {
+      module: mod,
+      process: { env: {} },
+      require: name => imports[name] || { registerRoutes() {} },
+    }, { filename });
+    return mod.exports;
+  }
+  const imports = {
+    './apiAuth': { requireToken },
+    './guildContext': require('../src/web/guildContext'),
+    './apiResponseSecurity': require('../src/web/apiResponseSecurity'),
+    '../services/leveling': services,
+    '../services/welcome': services,
+    '../services/serverSettings': services,
+  };
+  const core = loadModule(path.join(__dirname, '../src/web/coreSettingsRoutes.js'), imports);
+  const api = loadModule(path.join(__dirname, '../src/web/api.js'), {
+    ...imports, express, './coreSettingsRoutes': core,
+  });
+  const guildId = '123456789012345678';
+  api.startBotApi({ guilds: { cache: new Map([[guildId, { id: guildId }]]) } });
+
+  async function invoke(path, method, params = { guildId }, body) {
+    const route = handlers.get(method + ' /api/guilds/:guildId/' + path);
+    assert.ok(route, method + ' ' + path + ' is registered by the real API');
+    assert.equal(route.auth, requireToken);
+    const res = {
+      code: 200,
+      status(code) { this.code = code; return this; },
+      json(value) { this.body = JSON.parse(JSON.stringify(value)); return this; },
+    };
+    await route.handler({ app, params, body }, res);
+    return res;
+  }
+  function assertSuccess(res, expected) {
+    assert.equal(res.code, 200);
+    assert.ok(Number.isFinite(Date.parse(res.body.updatedAt)));
+    assert.deepEqual(res.body, { ok: true, guildId, settings: expected, updatedAt: res.body.updatedAt });
+  }
+
+  for (const test of cases) {
+    const { path, service, label, defaults, expected } = test;
+    row = {};
+    assertSuccess(await invoke(path, 'get'), defaults);
+    assert.deepEqual(calls.pop(), ['get' + service + 'Settings', guildId]);
+    row = test.row;
+    assertSuccess(await invoke(path, 'get'), expected);
+    assert.deepEqual(calls.pop(), ['get' + service + 'Settings', guildId]);
+    const patch = { ...expected };
+    assertSuccess(await invoke(path, 'put', { guildId }, patch), expected);
+    assert.deepEqual(calls.pop(), ['update' + service + 'Settings', guildId, patch]);
+    assertSuccess(await invoke(path, 'put'), expected);
+    assert.deepEqual(JSON.parse(JSON.stringify(calls.pop())), ['update' + service + 'Settings', guildId, {}]);
+
+    for (const method of ['get', 'put']) {
+      const missing = await invoke(path, method, { guildId: 'missing' }, patch);
+      assert.equal(missing.code, 404);
+      assert.deepEqual(missing.body, { ok: false, error: 'Guild not found.' });
+      assert.equal(calls.length, 0, 'Unknown guild must not reach service');
+
+      failure = Object.assign(new Error('Invalid settings.'), { statusCode: 400 });
+      const invalid = await invoke(path, method);
+      assert.equal(invalid.code, 400);
+      assert.deepEqual(invalid.body, { ok: false, error: 'Invalid settings.' });
+      calls.pop();
+
+      failure = new Error('internal database details');
+      const failed = await invoke(path, method);
+      assert.equal(failed.code, 500);
+      assert.deepEqual(failed.body, { ok: false, error: 'Could not ' + (method === 'get' ? 'load' : 'save') + ' ' + label + ' settings.' });
+      calls.pop();
+      failure = null;
+    }
+  }
+  assert.equal(calls.length, 0);
+  console.log('Core dashboard settings API contract tests passed (8 authenticated routes)');
+}
+testCoreSettingsRoutes().catch(error => { console.error(error); process.exitCode = 1; });
