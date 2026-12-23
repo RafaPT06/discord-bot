@@ -68,6 +68,9 @@ jobs:
           node --check src/commands/setup_channels.js
           node --check src/handlers/panelActionButtons.js
           node --check src/utils/panelPages.js
+          node --check src/services/panelDiagnostics.js
+          node --check src/web/panelDiagnosticsRoutes.js
+          node --check scripts/test-panel-diagnostics.js
           node --check src/utils/panelAccess.js
           node --check src/utils/panelView.js
           node --check src/commands/panel.js
@@ -120,3 +123,6 @@ jobs:
 
       - name: Test private control panel
         run: node scripts/test-private-panel.js
+
+      - name: Test shared panel diagnostics
+        run: node scripts/test-panel-diagnostics.js
