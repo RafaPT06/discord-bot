@@ -1,11 +1,15 @@
 const { SlashCommandBuilder, EmbedBuilder } = require("discord.js");
-const { pool } = require("../db/pool");
+const { setSystemDestination, SystemSettingsError } = require("../services/systemChannelSettings");
 
 module.exports = {
-  data: new SlashCommandBuilder().setName("reset_error_alert_channel").setDescription("Reset error alert channel (Owner)."),
+  data: new SlashCommandBuilder().setName("reset_error_alert_channel").setDescription("Reset error alert channel (Manage Server / Owner)."),
   async execute(interaction) {
     if (!interaction.guildId) return interaction.reply({ content: "Server only.", ephemeral: true });
-    await pool.query("DELETE FROM error_alert_settings WHERE guild_id=$1", [interaction.guildId]);
+    try { await setSystemDestination(interaction.guild, "errors", null); }
+    catch (err) {
+      if (!(err instanceof SystemSettingsError)) throw err;
+      return interaction.reply({ content: err.message, ephemeral: true });
+    }
     const embed = new EmbedBuilder().setTitle("Error Alerts").setDescription("Error alert channel reset.");
     return interaction.reply({ embeds: [embed], ephemeral: true });
   }

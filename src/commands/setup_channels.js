@@ -1,19 +1,12 @@
 
 const { SlashCommandBuilder, ChannelType, PermissionFlagsBits } = require("discord.js");
-const { pool } = require("../db/pool");
+const { setSystemDestination, recordSystemChange } = require("../services/systemChannelSettings");
 const { canManageSettings } = require("../utils/perms");
 const { ensureFeedTables } = require("../services/feed");
 const { ensureLevelTables, upsertLevelChannel, ensureLevelRewardRoles } = require("../services/leveling");
 const { ensureWelcomeTables, setWelcomeChannel, setGoodbyeChannel } = require("../services/welcome");
 
-async function upsertSetting(table, guildId, channelId) {
-  await pool.query(
-    `INSERT INTO ${table} (guild_id, channel_id)
-     VALUES ($1, $2)
-     ON CONFLICT (guild_id) DO UPDATE SET channel_id=EXCLUDED.channel_id, enabled=TRUE, updated_at=NOW()`,
-    [guildId, channelId]
-  );
-}
+
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -88,15 +81,16 @@ module.exports = {
     const welcomeCh = await ensureText("welcome");
     const goodbyeCh = await ensureText("goodbye");
 
-    await upsertSetting("deploy_channel_settings", interaction.guildId, deployCh.id);
-    await upsertSetting("roblox_alert_settings", interaction.guildId, robloxCh.id);
-    await upsertSetting("error_alert_settings", interaction.guildId, errorCh.id);
-    await upsertSetting("feed_channel_settings", interaction.guildId, feedCh.id);
+    await setSystemDestination(interaction.guild, "deploy", deployCh.id, { audit: false, allowFeedAnnouncement: true });
+    await setSystemDestination(interaction.guild, "roblox", robloxCh.id, { audit: false, allowFeedAnnouncement: true });
+    await setSystemDestination(interaction.guild, "errors", errorCh.id, { audit: false, allowFeedAnnouncement: true });
+    await setSystemDestination(interaction.guild, "feed", feedCh.id, { audit: false, allowFeedAnnouncement: true });
     await upsertLevelChannel(interaction.guildId, levelCh.id);
     await setWelcomeChannel(interaction.guildId, welcomeCh.id);
     await setGoodbyeChannel(interaction.guildId, goodbyeCh.id);
     const levelRoles = await ensureLevelRewardRoles(interaction.guild).catch(() => []);
 
+    await recordSystemChange(interaction.guildId, "setup", "discord");
     return interaction.editReply({
       content: [
         "Setup complete.",

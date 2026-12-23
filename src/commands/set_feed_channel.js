@@ -1,5 +1,5 @@
 const { SlashCommandBuilder, ChannelType, PermissionFlagsBits } = require("discord.js");
-const { setFeedChannel } = require("../services/feed");
+const { setSystemDestination, SystemSettingsError } = require("../services/systemChannelSettings");
 const { successEmbed } = require("../utils/embeds");
 
 module.exports = {
@@ -16,7 +16,11 @@ module.exports = {
 
   async execute(interaction) {
     const ch = interaction.options.getChannel("channel", true);
-    await setFeedChannel(interaction.guildId, ch.id);
+    try { await setSystemDestination(interaction.guild, "feed", ch.id); }
+    catch (err) {
+      if (!(err instanceof SystemSettingsError)) throw err;
+      return interaction.reply({ content: err.message, ephemeral: true });
+    }
 
     const embed = successEmbed("Feed Channel", `Feed events will be posted in ${ch}.`);
     return interaction.reply({ embeds: [embed], ephemeral: true });
