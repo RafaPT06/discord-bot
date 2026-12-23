@@ -1,6 +1,7 @@
 const { resolveGuild } = require('./guildContext');
 const { serializeRole: normalizeGuildRole } = require('./rolePermissions');
 const { requireToken } = require('./apiAuth');
+const { registerRoutes: registerCoreSettingsRoutes } = require('./coreSettingsRoutes');
 const { secureApiHeaders, apiErrorHandler, sendApiError } = require('./apiResponseSecurity');
 const { registerRoutes: registerPanelDiagnosticsRoutes } = require('./panelDiagnosticsRoutes');
 const { registerRoutes: registerPanelActivityRoutes } = require('./panelActivityRoutes');
@@ -16,9 +17,7 @@ const { registerRoutes: registerServerLayoutDashboardRoutes } = require('./serve
 const express = require('express');
 const { ChannelType, PermissionFlagsBits } = require('discord.js');
 const { listEditImageAccessUsers, addEditImageAccessUser, removeEditImageAccessUser } = require('../services/editImageAccess');
-const { getLevelSettings, updateLevelSettings, listLevelRewards, setLevelReward, deleteLevelReward } = require('../services/leveling');
-const { getWelcomeSettings, updateWelcomeSettings } = require('../services/welcome');
-const { getLogSettings, updateLogSettings, getModerationSettings, updateModerationSettings } = require('../services/serverSettings');
+const { listLevelRewards, setLevelReward, deleteLevelReward } = require('../services/leveling');
 const { listModerationBypassUsers, addModerationBypassUser, removeModerationBypassUser } = require('../services/moderationAccess');
 const { createMemberEventCardBuffer, createLevelCardBuffer } = require('../utils/levelCard');
 const { BRAND_COLORS } = require('../utils/brandColors');
@@ -614,210 +613,7 @@ function startBotApi(client) {
   });
 
 
-  app.get('/api/guilds/:guildId/leveling', requireToken, async (req, res) => {
-    try {
-      const guild = resolveGuild(req, res);
-      if (!guild) return;
-      const settings = await getLevelSettings(req.params.guildId);
-      res.json({
-        ok: true,
-        guildId: req.params.guildId,
-        settings: {
-          enabled: settings.enabled !== false,
-          channelId: settings.channel_id || null,
-          xpPerMessage: Number(settings.xp_min || 15),
-          cooldownSeconds: Number(settings.cooldown_seconds || 60),
-          stackRoles: settings.stack_roles !== false,
-          updatedAt: settings.updated_at || null,
-        },
-        updatedAt: new Date().toISOString(),
-      });
-    } catch (err) {
-      sendApiError(res, err, 'Could not load leveling settings.');
-    }
-  });
-
-  app.put('/api/guilds/:guildId/leveling', requireToken, async (req, res) => {
-    try {
-      const guild = resolveGuild(req, res);
-      if (!guild) return;
-      const settings = await updateLevelSettings(req.params.guildId, req.body || {});
-      res.json({
-        ok: true,
-        guildId: req.params.guildId,
-        settings: {
-          enabled: settings.enabled !== false,
-          channelId: settings.channel_id || null,
-          xpPerMessage: Number(settings.xp_min || 15),
-          cooldownSeconds: Number(settings.cooldown_seconds || 60),
-          stackRoles: settings.stack_roles !== false,
-          updatedAt: settings.updated_at || null,
-        },
-        updatedAt: new Date().toISOString(),
-      });
-    } catch (err) {
-      sendApiError(res, err, 'Could not save leveling settings.');
-    }
-  });
-
-
-  app.get('/api/guilds/:guildId/welcome', requireToken, async (req, res) => {
-    try {
-      const guild = resolveGuild(req, res);
-      if (!guild) return;
-      const settings = await getWelcomeSettings(req.params.guildId);
-      res.json({
-        ok: true,
-        guildId: req.params.guildId,
-        settings: {
-          welcomeEnabled: settings.welcome_enabled !== false,
-          goodbyeEnabled: settings.goodbye_enabled !== false,
-          welcomeChannelId: settings.welcome_channel_id || null,
-          goodbyeChannelId: settings.goodbye_channel_id || null,
-          welcomeMessage: settings.welcome_message || '',
-          goodbyeMessage: settings.goodbye_message || '',
-          welcomeStyle: settings.welcome_style || 'Custom Card (Modern)',
-          goodbyeStyle: settings.goodbye_style || 'Text only',
-          showMember: settings.show_member !== false,
-          showAvatar: settings.show_avatar !== false,
-          updatedAt: settings.updated_at || null,
-        },
-        updatedAt: new Date().toISOString(),
-      });
-    } catch (err) {
-      sendApiError(res, err, 'Could not load welcome settings.');
-    }
-  });
-
-  app.put('/api/guilds/:guildId/welcome', requireToken, async (req, res) => {
-    try {
-      const guild = resolveGuild(req, res);
-      if (!guild) return;
-      const settings = await updateWelcomeSettings(req.params.guildId, req.body || {});
-      res.json({
-        ok: true,
-        guildId: req.params.guildId,
-        settings: {
-          welcomeEnabled: settings.welcome_enabled !== false,
-          goodbyeEnabled: settings.goodbye_enabled !== false,
-          welcomeChannelId: settings.welcome_channel_id || null,
-          goodbyeChannelId: settings.goodbye_channel_id || null,
-          welcomeMessage: settings.welcome_message || '',
-          goodbyeMessage: settings.goodbye_message || '',
-          welcomeStyle: settings.welcome_style || 'Custom Card (Modern)',
-          goodbyeStyle: settings.goodbye_style || 'Text only',
-          showMember: settings.show_member !== false,
-          showAvatar: settings.show_avatar !== false,
-          updatedAt: settings.updated_at || null,
-        },
-        updatedAt: new Date().toISOString(),
-      });
-    } catch (err) {
-      sendApiError(res, err, 'Could not save welcome settings.');
-    }
-  });
-
-  app.get('/api/guilds/:guildId/logs', requireToken, async (req, res) => {
-    try {
-      const guild = resolveGuild(req, res);
-      if (!guild) return;
-      const settings = await getLogSettings(req.params.guildId);
-      res.json({
-        ok: true,
-        guildId: req.params.guildId,
-        settings: {
-          enabled: settings.enabled === true,
-          channelId: settings.channel_id || null,
-          messageEvents: settings.message_events !== false,
-          memberEvents: settings.member_events !== false,
-          moderationEvents: settings.moderation_events !== false,
-          voiceEvents: settings.voice_events === true,
-          updatedAt: settings.updated_at || null,
-        },
-        updatedAt: new Date().toISOString(),
-      });
-    } catch (err) {
-      sendApiError(res, err, 'Could not load log settings.');
-    }
-  });
-
-  app.put('/api/guilds/:guildId/logs', requireToken, async (req, res) => {
-    try {
-      const guild = resolveGuild(req, res);
-      if (!guild) return;
-      const settings = await updateLogSettings(req.params.guildId, req.body || {});
-      res.json({
-        ok: true,
-        guildId: req.params.guildId,
-        settings: {
-          enabled: settings.enabled === true,
-          channelId: settings.channel_id || null,
-          messageEvents: settings.message_events !== false,
-          memberEvents: settings.member_events !== false,
-          moderationEvents: settings.moderation_events !== false,
-          voiceEvents: settings.voice_events === true,
-          updatedAt: settings.updated_at || null,
-        },
-        updatedAt: new Date().toISOString(),
-      });
-    } catch (err) {
-      sendApiError(res, err, 'Could not save log settings.');
-    }
-  });
-
-  app.get('/api/guilds/:guildId/moderation', requireToken, async (req, res) => {
-    try {
-      const guild = resolveGuild(req, res);
-      if (!guild) return;
-      const settings = await getModerationSettings(req.params.guildId);
-      res.json({
-        ok: true,
-        guildId: req.params.guildId,
-        settings: {
-          enabled: settings.enabled === true,
-          warningsEnabled: settings.warnings_enabled !== false,
-          automodEnabled: settings.automod_enabled === true,
-          modLogChannelId: settings.mod_log_channel_id || null,
-          blockedWords: settings.blocked_words || '',
-          antiSpam: settings.anti_spam === true,
-          linkFilter: settings.link_filter === true,
-          inviteFilter: settings.invite_filter === true,
-          updatedAt: settings.updated_at || null,
-        },
-        updatedAt: new Date().toISOString(),
-      });
-    } catch (err) {
-      sendApiError(res, err, 'Could not load moderation settings.');
-    }
-  });
-
-  app.put('/api/guilds/:guildId/moderation', requireToken, async (req, res) => {
-    try {
-      const guild = resolveGuild(req, res);
-      if (!guild) return;
-      const settings = await updateModerationSettings(req.params.guildId, req.body || {});
-      res.json({
-        ok: true,
-        guildId: req.params.guildId,
-        settings: {
-          enabled: settings.enabled === true,
-          warningsEnabled: settings.warnings_enabled !== false,
-          automodEnabled: settings.automod_enabled === true,
-          modLogChannelId: settings.mod_log_channel_id || null,
-          blockedWords: settings.blocked_words || '',
-          antiSpam: settings.anti_spam === true,
-          linkFilter: settings.link_filter === true,
-          inviteFilter: settings.invite_filter === true,
-          updatedAt: settings.updated_at || null,
-        },
-        updatedAt: new Date().toISOString(),
-      });
-    } catch (err) {
-      sendApiError(res, err, 'Could not save moderation settings.');
-    }
-  });
-
-
+  registerCoreSettingsRoutes(app);
 
   app.post('/api/guilds/:guildId/simulations/:event', requireToken, async (req, res) => {
     try {
