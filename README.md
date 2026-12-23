@@ -5,7 +5,7 @@ A modular Discord bot built for automation, monitoring, and admin tooling.
 ## Main UI
 
 - `/help` — Private command guide with categories, current text prefix, and access-aware command discovery. Text-prefix help remains public and opens the private guide on request.
-- `/panel` — Control panel with buttons (Overview / Channels / Diag / Feed / Perms / Sim)
+- `/panel` — Private control panel with access-aware pages and contextual actions.
 
 ## Public Commands
 
@@ -81,18 +81,10 @@ Optional:
 
 ## Panel
 
-`/panel` is the main control center. It includes:
-- Overview (live status)
-- Channels
-- Diagnostics
-- Feed
-- Permissions
-- Simulation
-- Logs (recent events)
+`/panel` opens a private server control panel. It checks the current user's panel permission on every navigation and action. Overview, Channels, Diagnostics, Usage, Feed, Permissions and Logs are server-scoped; the System, Backups and Simulation pages are only shown to the bot owner.
 
-Overview includes Quick Actions buttons (restricted) for Maintenance toggle, Backup Now, Feed Test, Deploy Test, and Clear Logs.
+Contextual actions include channel setup, feed and deploy channel tests, log clearing, maintenance and full backups. Setup, log clearing, maintenance and backup actions require confirmation; owner-only and underlying command permission checks are revalidated. Deploy tests go only to the current server's saved deploy channel and never invoke the global deployment notifier.
 
-- Panel Quick Actions include **Setup Channels** (creates category + system channels and configures them).
 - The moderation link filter allows recognized GIF links from Tenor, Giphy, Discord's attachment CDN and direct Imgur GIFs, while continuing to block other links from non-trusted users.
 
 

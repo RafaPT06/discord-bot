@@ -85,22 +85,19 @@ function canSendNow(guildId) {
  * 3 = Activity
  */
 async function sendFeed(client, guildId, level, embed) {
-  if (!guildId) return;
-  if (!client) return;
-  if (!embed) return;
+  if (!guildId || !client || !embed) return false;
 
   const setting = await getFeedSetting(guildId);
-  if (!setting || !setting.enabled) return;
+  if (!setting || !setting.enabled) return false;
 
   const configured = Number(setting.level || 2);
-  if (Number(level) > configured) return;
-
-  if (!canSendNow(guildId)) return;
+  if (Number(level) > configured) return false;
+  if (!canSendNow(guildId)) return false;
 
   const ch = await client.channels.fetch(setting.channel_id).catch(() => null);
-  if (!ch || !ch.isTextBased()) return;
+  if (!ch || ch.guildId !== guildId || !ch.isTextBased()) return false;
 
-  await ch.send({ embeds: [embed] }).catch(() => null);
+  return Boolean(await ch.send({ embeds: [embed], allowedMentions: { parse: [] } }).catch(() => null));
 }
 
 module.exports = {
