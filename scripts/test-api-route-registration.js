@@ -184,6 +184,7 @@ async function testPreviewAccents() {
   const image = Buffer.from('preview');
   const app = {
     locals: {},
+    disable() {},
     use() {},
     listen() {},
     ...Object.fromEntries(['get', 'put', 'post', 'patch', 'delete'].map(method => [
@@ -213,6 +214,7 @@ async function testPreviewAccents() {
     require(name) {
       if (name === 'express') return express;
       if (name === './apiAuth') return { requireToken };
+      if (name === './apiResponseSecurity') return require('../src/web/apiResponseSecurity');
       if (name === '../utils/brandColors') return { BRAND_COLORS };
       if (name === '../services/commandPerms') return commandPolicy.exports;
       if (name === '../utils/levelCard') return {

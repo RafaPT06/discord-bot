@@ -1,8 +1,8 @@
 const { timingSafeEqual } = require('node:crypto');
 
 function tokenAllowed(req, token = process.env.BOT_API_TOKEN) {
-  if (!token || !token.trim()) return false;
-  const authorization = req.headers.authorization;
+  if (typeof token !== 'string' || !token.trim()) return false;
+  const authorization = req?.headers?.authorization;
   if (typeof authorization !== 'string') return false;
   const actual = Buffer.from(authorization);
   const expected = Buffer.from(`Bearer ${token}`);
