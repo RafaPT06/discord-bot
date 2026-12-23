@@ -1,6 +1,6 @@
 const { SlashCommandBuilder, ChannelType, EmbedBuilder } = require("discord.js");
 const { canManageSettings } = require("../utils/perms");
-const { pool } = require("../db/pool");
+const { setSystemDestination, SystemSettingsError } = require("../services/systemChannelSettings");
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -12,11 +12,11 @@ module.exports = {
     if (!canManageSettings(interaction)) return interaction.reply({ content: " Requires **Manage Server** (or Owner).", ephemeral: true });
 
     const ch = interaction.options.getChannel("channel", true);
-    await pool.query(
-      `INSERT INTO deploy_channel_settings (guild_id, channel_id) VALUES ($1, $2)
-       ON CONFLICT (guild_id) DO UPDATE SET channel_id=EXCLUDED.channel_id, enabled=TRUE, updated_at=NOW()`,
-      [interaction.guildId, ch.id]
-    );
+    try { await setSystemDestination(interaction.guild, "deploy", ch.id); }
+    catch (err) {
+      if (!(err instanceof SystemSettingsError)) throw err;
+      return interaction.reply({ content: err.message, ephemeral: true });
+    }
     const embed = new EmbedBuilder()
       .setTitle("Deploy Updates")
       .setDescription(`Deploy updates will post in ${ch}.`);

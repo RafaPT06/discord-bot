@@ -24,6 +24,7 @@ function load(file, dependencies) {
     assert.equal(args[0], guildId);
     if (sql.includes("panel_events")) return { rows: [
       { kind: "feed_test", created_at: createdAt, message: "private actor 123456" },
+      { kind: "deploy_channel_changed", created_at: createdAt, message: "private source" },
       { kind: "backup_now", created_at: createdAt, message: "private backup target" },
       { kind: "error", created_at: createdAt, message: "private stack" },
     ] };
@@ -50,7 +51,7 @@ function load(file, dependencies) {
   assert.deepEqual(result.topCommands, [{ command: "help", uses: 7, failures: 1 }]);
   assert.deepEqual(result.slowCommands, [{ command: "help", avgMs: 10, maxMs: 20, samples: 3 }]);
   assert.deepEqual(result.recentErrors, [{ command: "help", createdAt }]);
-  assert.deepEqual(result.events.map(row => row.kind), ["feed_test", "error"]);
+  assert.deepEqual(result.events.map(row => row.kind), ["feed_test", "deploy_channel_changed", "error"]);
   assert.ok(!Object.hasOwn(result, "topUsers"));
   assert.doesNotMatch(JSON.stringify(result), /private|test_backup|edit_image|backup_now|userId|<img>/);
   const usageQueries = queries.filter(([sql]) => sql.includes("FROM command_usage"));

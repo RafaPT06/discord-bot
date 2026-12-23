@@ -58,4 +58,4 @@ async function readPanelDiagnostics(client, guildId, guild = client?.guilds?.cac
   };
 }
 
-module.exports = { readSystemDestinations, readPanelDiagnostics };
+module.exports = { SYSTEM_DESTINATIONS, readSystemDestinations, readPanelDiagnostics };

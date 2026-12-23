@@ -62,11 +62,12 @@ async function resetFeedChannel(guildId) {
 
 async function setFeedLevel(guildId, level) {
   await ensureTables();
-  await pool.query(
+  const result = await pool.query(
     `UPDATE feed_channel_settings SET level=$2, updated_at=NOW() WHERE guild_id=$1`,
     [guildId, level],
   );
   cache.delete(guildId);
+  return result.rowCount > 0;
 }
 
 function canSendNow(guildId) {

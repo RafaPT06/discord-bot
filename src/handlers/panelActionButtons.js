@@ -6,7 +6,8 @@ const { addPanelEvent, clearPanelEvents } = require("../services/panelEvents");
 const { getMaintenanceEnabled, setMaintenanceEnabled } = require("../services/maintenance");
 const { refreshPresenceRotation } = require("../services/presenceManager");
 const { runBackupNow } = require("../services/backupScheduler");
-const { sendFeed, setFeedChannel } = require("../services/feed");
+const { sendFeed } = require("../services/feed");
+const { setSystemDestination } = require("../services/systemChannelSettings");
 const { infoEmbed, successEmbed, errorEmbed } = require("../utils/embeds");
 const { ACTIONS, STALE, DENIED, isPrivatePanel, getPanelAccess } = require("../utils/panelAccess");
 const { buildPanelPayload } = require("../utils/panelView");
@@ -35,14 +36,7 @@ function createConfirmation(interaction, action, page) {
   };
 }
 
-async function upsertSetting(table, guildId, channelId) {
-  await pool.query(
-    `INSERT INTO ${table} (guild_id, channel_id)
-     VALUES ($1, $2)
-     ON CONFLICT (guild_id) DO UPDATE SET channel_id=EXCLUDED.channel_id, enabled=TRUE, updated_at=NOW()`,
-    [guildId, channelId]
-  );
-}
+
 
 async function runSetupWizard(interaction) {
   const guild = interaction.guild;
@@ -65,10 +59,10 @@ async function runSetupWizard(interaction) {
   const roblox = await ensureText("roblox-alerts");
   const error = await ensureText("error-alerts");
   const feed = await ensureText("bot-feed");
-  await upsertSetting("deploy_channel_settings", interaction.guildId, deploy.id);
-  await upsertSetting("roblox_alert_settings", interaction.guildId, roblox.id);
-  await upsertSetting("error_alert_settings", interaction.guildId, error.id);
-  await setFeedChannel(interaction.guildId, feed.id);
+  await setSystemDestination(guild, "deploy", deploy.id, { audit: false });
+  await setSystemDestination(guild, "roblox", roblox.id, { audit: false });
+  await setSystemDestination(guild, "errors", error.id, { audit: false });
+  await setSystemDestination(guild, "feed", feed.id, { audit: false, allowFeedAnnouncement: true });
   return "System channels are configured. Backups and other settings are unchanged.";
 }
 

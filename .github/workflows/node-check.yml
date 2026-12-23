@@ -68,6 +68,9 @@ jobs:
           node --check src/commands/setup_channels.js
           node --check src/handlers/panelActionButtons.js
           node --check src/utils/panelPages.js
+          node --check src/services/systemChannelSettings.js
+          node --check src/web/systemChannelRoutes.js
+          node --check scripts/test-system-channel-settings.js
           node --check src/services/panelActivity.js
           node --check src/services/panelEvents.js
           node --check src/web/panelActivityRoutes.js
@@ -130,6 +133,9 @@ jobs:
 
       - name: Test shared panel diagnostics
         run: node scripts/test-panel-diagnostics.js
+
+      - name: Test shared system channel settings
+        run: node scripts/test-system-channel-settings.js
 
       - name: Test shared panel activity
         run: node scripts/test-panel-activity.js
