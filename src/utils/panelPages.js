@@ -7,6 +7,7 @@ const { getMaintenanceEnabled } = require("../services/maintenance");
 const { listPanelEvents } = require("../services/panelEvents");
 const { isTrustedBackupTarget } = require("../services/backupPolicy");
 const { readSystemDestinations, readPanelDiagnostics } = require("../services/panelDiagnostics");
+const { readCommandUsage, readPublicPanelEvents } = require("../services/panelActivity");
 
 const PAGES = Object.keys(PAGE_INFO);
 
@@ -89,6 +90,10 @@ async function channelFields(guildId, owner, destinations) {
   return fields;
 }
 
+function publicEventLine(row) {
+  return `**${row.label}**\n${fmtTs(row.createdAt, "Unknown time")}`;
+}
+
 function eventLine(row) {
   // Historical error messages can include internal diagnostics. Keep the
   // timestamp and event type, not arbitrary backend exception text.
@@ -160,33 +165,24 @@ async function buildDiagnosticsPage(client, guildId, owner) {
   return e;
 }
 
-async function buildUsagePage(guildId) {
+async function buildUsagePage(guildId, owner) {
   const e = base("Usage");
-
-  const [topCommands, topUsers, slowCommands, recentErrors] = await Promise.all([
-    pool.query(`SELECT command_name, COUNT(*)::int AS uses, SUM(CASE WHEN ok THEN 0 ELSE 1 END)::int AS failures
-                FROM command_usage WHERE guild_id=$1 GROUP BY command_name ORDER BY uses DESC, command_name ASC LIMIT 10`, [guildId]).then((r) => r.rows).catch(() => null),
-    pool.query(`SELECT user_id, COUNT(*)::int AS uses
-                FROM command_usage WHERE guild_id=$1 AND user_id IS NOT NULL GROUP BY user_id ORDER BY uses DESC LIMIT 10`, [guildId]).then((r) => r.rows).catch(() => null),
-    pool.query(`SELECT command_name, ROUND(AVG(duration_ms))::int AS avg_ms, MAX(duration_ms)::int AS max_ms, COUNT(*)::int AS samples
-                FROM command_usage WHERE guild_id=$1 AND duration_ms IS NOT NULL GROUP BY command_name ORDER BY avg_ms DESC NULLS LAST LIMIT 8`, [guildId]).then((r) => r.rows).catch(() => null),
-    pool.query(`SELECT command_name, created_at FROM command_usage WHERE guild_id=$1 AND ok=FALSE ORDER BY created_at DESC LIMIT 5`, [guildId]).then((r) => r.rows).catch(() => null),
-  ]);
-
+  const { topCommands, topUsers, slowCommands, recentErrors } = await readCommandUsage(guildId, { includePrivate: owner, includeUsers: true });
+  e.setDescription(owner ? "Recorded command usage in this server." : "Recorded server command usage, excluding owner and restricted commands.");
   const fmtTopCommands = topCommands?.length
-    ? topCommands.map((r, i) => `${i + 1}. /${r.command_name} — ${r.uses} use${r.uses === 1 ? "" : "s"}${r.failures ? `, ${r.failures} failed` : ""}`).join("\n")
+    ? topCommands.map((r, i) => `${i + 1}. /${r.command} — ${r.uses} use${r.uses === 1 ? "" : "s"}${r.failures ? `, ${r.failures} failed` : ""}`).join("\n")
     : topCommands === null ? "Unavailable" : "No command usage logged yet.";
 
   const fmtTopUsers = topUsers?.length
-    ? topUsers.map((r, i) => `${i + 1}. <@${r.user_id}> — ${r.uses}`).join("\n")
+    ? topUsers.map((r, i) => `${i + 1}. <@${r.userId}> — ${r.uses}`).join("\n")
     : topUsers === null ? "Unavailable" : "No users logged yet.";
 
   const fmtSlow = slowCommands?.length
-    ? slowCommands.map((r) => `/${r.command_name} — avg ${r.avg_ms || 0}ms, max ${r.max_ms || 0}ms (${r.samples})`).join("\n")
+    ? slowCommands.map((r) => `/${r.command} — avg ${r.avgMs || 0}ms, max ${r.maxMs || 0}ms (${r.samples})`).join("\n")
     : slowCommands === null ? "Unavailable" : "No duration samples yet.";
 
   const fmtErrors = recentErrors?.length
-    ? recentErrors.map((r) => `/${r.command_name} failed\n${fmtTs(r.created_at)}`).join("\n\n")
+    ? recentErrors.map((r) => `/${r.command} failed\n${fmtTs(r.createdAt)}`).join("\n\n")
     : recentErrors === null ? "Unavailable" : "No recent command errors.";
 
   e.addFields(
@@ -233,7 +229,7 @@ async function buildPanelEmbed(client, guildId, page, { owner = false } = {}) {
   if (pageName === "channels") return buildChannelsPage(guildId, owner);
   if (pageName === "system") return buildSystemPage(client, guildId);
   if (pageName === "diag") return buildDiagnosticsPage(client, guildId, owner);
-  if (pageName === "usage") return buildUsagePage(guildId);
+  if (pageName === "usage") return buildUsagePage(guildId, owner);
   if (pageName === "backups") return buildBackupsPage(guildId);
 
   if (pageName === "feed") {
@@ -271,12 +267,12 @@ ${feed?.channel_id ? feed.level || 2 : "Not configured"}`,
 
   if (pageName === "logs") {
     const e = base("Logs");
-    const rows = await listPanelEvents(guildId, 12).catch(() => null);
+    const rows = owner ? await listPanelEvents(guildId, 12).catch(() => null) : await readPublicPanelEvents(guildId, 12);
     if (!rows?.length) {
       e.setDescription(rows === null ? "Panel logs are unavailable." : "No events logged yet.");
       return e;
     }
-    e.setDescription(rows.map(eventLine).join("\n\n").slice(0, 4096));
+    e.setDescription(rows.map(owner ? eventLine : publicEventLine).join("\n\n").slice(0, 4096));
     e.setFooter({ text: `Private panel · ${rows.length} recent events` });
     return e;
   }
@@ -297,7 +293,7 @@ ${feed?.channel_id ? feed.level || 2 : "Not configured"}`,
   const [maintenance, fields, events] = await Promise.all([
     getMaintenanceEnabled().catch(() => null),
     channelFields(guildId, owner),
-    listPanelEvents(guildId, 3).catch(() => null),
+    owner ? listPanelEvents(guildId, 3).catch(() => null) : readPublicPanelEvents(guildId, 3),
   ]);
   const guild = client.guilds.cache.get(guildId);
   const configured = fields.filter(item => item.value.includes(" · Enabled")).length;
@@ -309,7 +305,7 @@ ${feed?.channel_id ? feed.level || 2 : "Not configured"}`,
     { name: "Bot latency", value: `${client.ws.ping} ms`, inline: true },
     { name: "Maintenance", value: maintenance === null ? "Unavailable" : maintenance ? "Enabled" : "Disabled", inline: true },
     { name: "Enabled destinations", value: unavailable ? `${configured} confirmed · Some settings unavailable` : `${configured} of ${fields.length}`, inline: false },
-    { name: "Recent events", value: events === null ? "Unavailable" : events.length ? events.map(eventLine).join("\n\n").slice(0, 1024) : "No events logged yet.", inline: false },
+    { name: "Recent events", value: events === null ? "Unavailable" : events.length ? events.map(owner ? eventLine : publicEventLine).join("\n\n").slice(0, 1024) : "No events logged yet.", inline: false },
   );
   return e;
 }

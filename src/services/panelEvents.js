@@ -28,13 +28,15 @@ async function addPanelEvent(guildId, { level = 2, kind = "system", message = ""
   );
 }
 
-async function listPanelEvents(guildId, limit = 10) {
+async function listPanelEvents(guildId, limit = 10, { publicKinds } = {}) {
   await ensureTables();
-  const n = Math.max(1, Math.min(50, Number(limit) || 10));
-  const { rows } = await pool.query(
-    "SELECT id, level, kind, message, created_at FROM panel_events WHERE guild_id=$1 ORDER BY created_at DESC LIMIT $2",
-    [guildId, n]
-  );
+  const n = Math.max(1, Math.min(50, Math.trunc(Number(limit) || 10)));
+  // Public views request only approved event types and timestamps, never
+  // raw messages or actor IDs. Filter before LIMIT to retain relevant rows.
+  const safe = Array.isArray(publicKinds);
+  const { rows } = safe
+    ? await pool.query("SELECT kind, created_at FROM panel_events WHERE guild_id=$1 AND kind = ANY($3::text[]) ORDER BY created_at DESC, id DESC LIMIT $2", [guildId, n, publicKinds])
+    : await pool.query("SELECT id, level, kind, message, created_at FROM panel_events WHERE guild_id=$1 ORDER BY created_at DESC, id DESC LIMIT $2", [guildId, n]);
   return rows || [];
 }
 

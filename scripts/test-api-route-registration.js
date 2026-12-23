@@ -5,6 +5,7 @@ const vm = require('node:vm');
 
 // Isolate registration from the live Discord client and database services.
 const expected = [
+  { module: "panelActivityRoutes", routes: [["get", "/api/guilds/:guildId/panel-activity"]] },
   {
     module: "panelDiagnosticsRoutes",
     routes: [["get", "/api/guilds/:guildId/panel-diagnostics"]],
