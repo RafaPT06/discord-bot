@@ -1,21 +1,8 @@
-const { SlashCommandBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, InteractionContextType } = require("discord.js");
-const { buildHelpEmbed } = require("../utils/helpPages");
-
-function helpRow(active) {
-  const page = (active || "fun").toLowerCase();
-  const fun = new ButtonBuilder().setCustomId("help:fun").setLabel("Fun").setStyle(ButtonStyle.Secondary);
-  const admin = new ButtonBuilder().setCustomId("help:admin").setLabel("Admin").setStyle(ButtonStyle.Secondary);
-  const owner = new ButtonBuilder().setCustomId("help:owner").setLabel("Owner").setStyle(ButtonStyle.Secondary);
-
-  // Disable the active tab button
-  if (page === "fun") fun.setDisabled(true);
-  if (page === "admin") admin.setDisabled(true);
-  if (page === "owner") owner.setDisabled(true);
-
-  return new ActionRowBuilder().addComponents(fun, admin, owner);
-}
+const { SlashCommandBuilder, InteractionContextType } = require("discord.js");
+const { buildHelpPayload, buildPrefixHelpPayload } = require("../utils/helpPages");
 
 module.exports = {
+  // Leave the registered slash command definition unchanged.
   data: new SlashCommandBuilder()
     .setName("help")
     .setDescription("Show commands you can use.")
@@ -24,10 +11,13 @@ module.exports = {
       InteractionContextType.BotDM,
       InteractionContextType.PrivateChannel
     ),
-  async execute(interaction) {
-    const embed = buildHelpEmbed("fun");
-    return interaction.reply({ embeds: [embed], components: [helpRow("fun")], ephemeral: false });
+  async execute(interaction, client = interaction.client) {
+    // Prefix replies are ordinary channel messages. Never include a private
+    // command catalog or owner tools in them.
+    if (!interaction.isChatInputCommand()) {
+      return interaction.reply(await buildPrefixHelpPayload(interaction));
+    }
+    await interaction.deferReply({ ephemeral: true });
+    return interaction.editReply(await buildHelpPayload(interaction, client));
   },
-  // exported for button handler
-  helpRow,
 };

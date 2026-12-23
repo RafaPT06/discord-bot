@@ -153,7 +153,22 @@ function memberRoleIds(interaction) {
   return [];
 }
 
-async function explainCommandPermission(interaction, commandName, targetMember = null) {
+// Shared by execution and the read-only help snapshot. Normal execution always
+// uses the database-backed readers; help can reuse a single guild snapshot.
+const liveReaders = {
+  image: isUserAllowedForEditImage,
+  async overrides(guildId, commandName) {
+    const { rows } = await pool.query(
+      `SELECT allowed_role_ids, allow_manage_guild
+       FROM command_permissions
+       WHERE guild_id=$1 AND command_name=$2`,
+      [guildId, commandName]
+    );
+    return rows;
+  },
+};
+
+async function evaluateCommandPermission(interaction, commandName, targetMember, readers) {
   const inGuild = Boolean(interaction.guildId);
   const targetUser = targetMember?.user || interaction.user;
   const targetId = targetUser?.id || interaction.user?.id;
@@ -198,19 +213,14 @@ async function explainCommandPermission(interaction, commandName, targetMember =
   }
 
   if (commandName === "edit_image") {
-    const allowedForImageEdit = await isUserAllowedForEditImage(interaction.guildId, targetId);
+    const allowedForImageEdit = await readers.image(interaction.guildId, targetId);
     reasons.push(allowedForImageEdit
       ? "Allowed by the /edit_image access list."
       : "Not listed in the /edit_image access list.");
     return result(allowedForImageEdit, allowedForImageEdit ? "edit_image_user" : "edit_image_denied");
   }
 
-  const { rows } = await pool.query(
-    `SELECT allowed_role_ids, allow_manage_guild
-     FROM command_permissions
-     WHERE guild_id=$1 AND command_name=$2`,
-    [interaction.guildId, commandName]
-  );
+  const rows = await readers.overrides(interaction.guildId, commandName);
 
   if (rows.length) {
     const allowedRoles = rows[0].allowed_role_ids || [];
@@ -252,9 +262,63 @@ async function explainCommandPermission(interaction, commandName, targetMember =
   return result(true, "default_open");
 }
 
+async function explainCommandPermission(interaction, commandName, targetMember = null) {
+  return evaluateCommandPermission(interaction, commandName, targetMember, liveReaders);
+}
+
+// Help is a discovery aid, not a permission grant. Read overrides in one query,
+// and fail closed for restricted entries if saved permissions cannot be loaded.
+async function getHelpCommandPermissions(interaction, names) {
+  const commands = [...new Set(names)];
+  const allowed = new Set();
+  let partial = false;
+  const guildId = interaction.guildId;
+  const owner = Boolean(interaction.user?.id && isOwner(interaction));
+  let rowsByName = new Map();
+  let imageAllowed = false;
+
+  if (guildId && !owner) {
+    try {
+      const { rows } = await pool.query(
+        `SELECT command_name, allowed_role_ids, allow_manage_guild
+         FROM command_permissions WHERE guild_id=$1 AND command_name=ANY($2::text[])`,
+        [guildId, commands.filter(name => !PUBLIC_COMMANDS.has(name))]
+      );
+      for (const row of rows) rowsByName.set(row.command_name, [row]);
+    } catch {
+      partial = true;
+      rowsByName = null;
+    }
+    if (commands.includes("edit_image")) {
+      try {
+        // Unlike the execution helper, discovery never initializes or writes tables.
+        const { rows } = await pool.query(
+          "SELECT 1 FROM edit_image_access_users WHERE guild_id=$1 AND user_id=$2 LIMIT 1",
+          [guildId, interaction.user.id]
+        );
+        imageAllowed = rows.length > 0;
+      } catch {
+        partial = true;
+      }
+    }
+  }
+
+  const readers = {
+    image: async () => imageAllowed,
+    overrides: async (_guild, name) => rowsByName?.get(name) || [],
+  };
+
+  for (const name of commands) {
+    if (guildId && !owner && !rowsByName && !PUBLIC_COMMANDS.has(name) && name !== "edit_image") continue;
+    const result = await evaluateCommandPermission(interaction, name, null, readers);
+    if (result.allowed) allowed.add(name);
+  }
+  return { allowed, partial };
+}
+
 async function canRunCommand(interaction, commandName) {
   const info = await explainCommandPermission(interaction, commandName);
   return info.allowed;
 }
 
-module.exports = { canRunCommand, explainCommandPermission, describeCommandAccess, PUBLIC_COMMANDS, MANAGE_GUILD_COMMANDS, OWNER_COMMANDS, STRICT_OWNER_COMMANDS };
+module.exports = { canRunCommand, getHelpCommandPermissions, explainCommandPermission, describeCommandAccess, PUBLIC_COMMANDS, MANAGE_GUILD_COMMANDS, OWNER_COMMANDS, STRICT_OWNER_COMMANDS };

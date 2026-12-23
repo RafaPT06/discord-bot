@@ -69,6 +69,10 @@ jobs:
           node --check src/handlers/panelActionButtons.js
           node --check src/utils/panelPages.js
           node --check src/utils/helpPages.js
+          node --check src/commands/help.js
+          node --check src/handlers/helpButtons.js
+          node --check src/index.js
+          node --check scripts/test-help-guide.js
           node --check src/web/roleCreationPatch.js
           node --check src/web/roleDeletionPatch.js
           node --check src/web/dashboardRoleListPatch.js
@@ -101,3 +105,7 @@ jobs:
 
       - name: Test brand color regressions
         run: node scripts/test-brand-colors.js
+
+
+      - name: Test private command guide
+        run: node scripts/test-help-guide.js
