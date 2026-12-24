@@ -1,4 +1,5 @@
-const { ChannelType, PermissionFlagsBits } = require('discord.js');
+const { requireGuildTextDestination, normalizeOptionalChannelId } = require('../services/channelDelivery');
+const { sendApiError } = require('./apiResponseSecurity');
 const { requireToken } = require('./apiAuth');
 const { resolveGuild } = require('./guildContext');
 const trackerStore = require('../db/avatarTrackers');
@@ -17,14 +18,9 @@ function registerRoutes(app) {
     try {
       const guild = resolveGuild(req, res, 'Server not found.');
       if (!guild) return;
-      const channelId = String(req.body?.channelId || '');
-      if (!/^\d{15,25}$/.test(channelId)) return res.status(400).json({ ok: false, error: 'Invalid channel ID.' });
-      const channel = await guild.channels.fetch(channelId).catch(() => null);
-      if (!channel || channel.type !== ChannelType.GuildText) return res.status(400).json({ ok: false, error: 'Select a text channel from this server.' });
-      const botMember = guild.members.me || await guild.members.fetchMe();
-      if (!channel.permissionsFor(botMember)?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.EmbedLinks])) {
-        return res.status(400).json({ ok: false, error: 'Meowz needs View Channel, Send Messages and Embed Links permissions.' });
-      }
+      const { id: channelId } = await requireGuildTextDestination(guild, req.body?.channelId, {
+        label: 'avatar tracker channel', allowAnnouncements: false, embeds: true, attachments: true,
+      });
       const input = String(req.body?.user || '').trim();
       const match = input.match(/^(?:https?:\/\/(?:www\.)?roblox\.com\/users\/)?(\d{1,20})(?:\/profile\/?(?:\?.*)?)?$/i);
       let userId, username;
@@ -44,21 +40,32 @@ function registerRoutes(app) {
       if (!username) return res.status(400).json({ ok: false, error: 'Roblox user not found.' });
       await trackerStore.upsertTracker(guild.id, userId, username, channelId);
       return res.json({ ok: true, userId, username, channelId });
-    } catch (err) { console.error('Avatar tracker create:', err); return res.status(502).json({ ok: false, error: 'Could not add Roblox user.' }); }
+    } catch (err) {
+      if (err?.statusCode === 400 || err?.statusCode === 503) return sendApiError(res, err, 'Could not validate avatar tracker channel.');
+      console.error('Avatar tracker create:', err);
+      return res.status(502).json({ ok: false, error: 'Could not add Roblox user.' });
+    }
   });
 
   app.patch('/api/guilds/:guildId/avatar-trackers/:userId', requireToken, async (req, res) => {
     try {
       const guild = resolveGuild(req, res, 'Server not found.');
       if (!guild) return;
-      const channelId = String(req.body?.channelId || '');
-      const channel = await guild.channels.fetch(channelId).catch(() => null);
-      if (!channel || channel.type !== ChannelType.GuildText) return res.status(400).json({ ok: false, error: 'Select a text channel from this server.' });
-      const botMember = guild.members.me || await guild.members.fetchMe();
-      if (!channel.permissionsFor(botMember)?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.EmbedLinks])) return res.status(400).json({ ok: false, error: 'Missing channel permissions.' });
-      const rowCount = await trackerStore.updateTracker(guild.id, req.params.userId, channelId, req.body?.enabled === true);
+      const channelId = normalizeOptionalChannelId(req.body?.channelId, 'avatar tracker channel');
+      const enabled = req.body?.enabled === true;
+      // Pausing an existing tracker must work even when its old channel was deleted.
+      // Changing destinations (including while paused) or enabling always validates.
+      const current = !enabled && channelId
+        ? (await trackerStore.listGuildTrackers(guild.id)).find(row => String(row.userId) === req.params.userId)
+        : null;
+      if (enabled || !channelId || String(current?.channelId) !== channelId) {
+        await requireGuildTextDestination(guild, channelId, {
+          label: 'avatar tracker channel', allowAnnouncements: false, embeds: true, attachments: true,
+        });
+      }
+      const rowCount = await trackerStore.updateTracker(guild.id, req.params.userId, channelId, enabled);
       return res.status(rowCount ? 200 : 404).json({ ok: !!rowCount });
-    } catch (err) { return res.status(500).json({ ok: false, error: 'Could not update tracker.' }); }
+    } catch (err) { return sendApiError(res, err, 'Could not update tracker.'); }
   });
 
   app.delete('/api/guilds/:guildId/avatar-trackers/:userId', requireToken, async (req, res) => {

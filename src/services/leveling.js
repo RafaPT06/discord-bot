@@ -7,6 +7,8 @@ const { checkAchievementUnlocks } = require("./achievements");
 const { getCardBackground } = require("./config");
 const { BRAND_COLORS } = require("../utils/brandColors");
 
+const { validateConfiguredChannel, isGuildTextDestination } = require("./channelDelivery");
+
 const LEVEL_ROLE_STEPS = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50];
 
 function xpNeededForNextLevel(level) {
@@ -57,7 +59,7 @@ async function getLevelSettings(guildId) {
   return { guild_id: guildId, channel_id: null, enabled: true, xp_min: 15, xp_max: 25, cooldown_seconds: 60, stack_roles: true };
 }
 
-async function updateLevelSettings(guildId, settings = {}) {
+async function updateLevelSettings(guildId, settings = {}, guild = null) {
   const current = await getLevelSettings(guildId);
   const enabled = typeof settings.enabled === "boolean" ? settings.enabled : current.enabled !== false;
   const channelId = settings.channelId === "" || settings.channelId === null
@@ -76,6 +78,11 @@ async function updateLevelSettings(guildId, settings = {}) {
     err.statusCode = 400;
     throw err;
   }
+
+  if (guild) await validateConfiguredChannel(guild, {
+    channelId, previousId: current.channel_id, enabled, label: "level-up channel",
+    embeds: true, attachments: true,
+  });
 
   const res = await pool.query(
     `INSERT INTO level_settings (guild_id, channel_id, enabled, xp_min, xp_max, cooldown_seconds, stack_roles, updated_at)
@@ -270,8 +277,11 @@ async function handleLevelMessage(client, message) {
   const member = message.member || await message.guild.members.fetch(message.author.id).catch(() => null);
   if (!member) return;
 
+  const configuredChannel = settings.channel_id
+    ? await message.guild.channels.fetch(settings.channel_id).catch(() => null)
+    : null;
   const channel = settings.channel_id
-    ? await client.channels.fetch(settings.channel_id).catch(() => null)
+    ? (isGuildTextDestination(message.guild, configuredChannel) ? configuredChannel : null)
     : message.channel;
 
   if (newLevel <= oldLevel) {

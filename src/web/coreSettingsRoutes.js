@@ -1,5 +1,6 @@
 const { requireToken } = require('./apiAuth');
 const { resolveGuild } = require('./guildContext');
+const { normalizeOptionalChannelId, ChannelDeliveryError } = require('../services/channelDelivery');
 const { sendApiError } = require('./apiResponseSecurity');
 const { getLevelSettings, updateLevelSettings } = require('../services/leveling');
 const { getWelcomeSettings, updateWelcomeSettings } = require('../services/welcome');
@@ -11,6 +12,7 @@ const settingRoutes = [
   {
     path: 'leveling',
     label: 'leveling',
+    channelFields: ['channelId'],
     read: getLevelSettings,
     write: updateLevelSettings,
     serialize: (settings) => ({
@@ -25,6 +27,7 @@ const settingRoutes = [
   {
     path: 'welcome',
     label: 'welcome',
+    channelFields: ['welcomeChannelId', 'goodbyeChannelId'],
     read: getWelcomeSettings,
     write: updateWelcomeSettings,
     serialize: (settings) => ({
@@ -44,6 +47,7 @@ const settingRoutes = [
   {
     path: 'logs',
     label: 'log',
+    channelFields: ['channelId'],
     read: getLogSettings,
     write: updateLogSettings,
     serialize: (settings) => ({
@@ -59,6 +63,7 @@ const settingRoutes = [
   {
     path: 'moderation',
     label: 'moderation',
+    channelFields: ['modLogChannelId'],
     read: getModerationSettings,
     write: updateModerationSettings,
     serialize: (settings) => ({
@@ -76,7 +81,7 @@ const settingRoutes = [
 ];
 
 function registerRoutes(app) {
-  for (const { path, label, read, write, serialize } of settingRoutes) {
+  for (const { path, label, channelFields, read, write, serialize } of settingRoutes) {
     const route = `/api/guilds/:guildId/${path}`;
 
     const handle = (action, loadSettings) => async (req, res) => {
@@ -84,7 +89,7 @@ function registerRoutes(app) {
         const guild = resolveGuild(req, res);
         if (!guild) return;
         const guildId = req.params.guildId;
-        const settings = await loadSettings(guildId, req);
+        const settings = await loadSettings(guildId, req, guild);
         return res.json({
           ok: true,
           guildId,
@@ -97,7 +102,15 @@ function registerRoutes(app) {
     };
 
     app.get(route, requireToken, handle('load', guildId => read(guildId)));
-    app.put(route, requireToken, handle('save', (guildId, req) => write(guildId, req.body || {})));
+    app.put(route, requireToken, handle('save', (guildId, req, guild) => {
+      const body = req.body ?? {};
+      if (typeof body !== 'object' || Array.isArray(body)) throw new ChannelDeliveryError('Invalid settings payload.');
+      const settings = { ...body };
+      for (const field of channelFields) {
+        if (Object.hasOwn(settings, field)) settings[field] = normalizeOptionalChannelId(settings[field]);
+      }
+      return write(guildId, settings, guild);
+    }));
   }
 }
 

@@ -1,5 +1,6 @@
 const { EmbedBuilder } = require('discord.js');
 const { pool } = require('../db/pool');
+const { isGuildTextDestination } = require('./channelDelivery');
 
 async function getSettings(guildId) {
   const { rows } = await pool.query('SELECT * FROM starboard_settings WHERE guild_id=$1', [guildId]);
@@ -35,8 +36,8 @@ async function handleStarboardReaction(client, reaction, user) {
   const existing = await pool.query('SELECT starboard_message_id FROM starboard_posts WHERE guild_id=$1 AND source_message_id=$2', [message.guildId, message.id]);
   if (existing.rows.length) return;
 
-  const channel = await client.channels.fetch(settings.channel_id).catch(() => null);
-  if (!channel?.isTextBased?.()) return;
+  const channel = await message.guild.channels.fetch(settings.channel_id).catch(() => null);
+  if (!isGuildTextDestination(message.guild, channel, { allowAnnouncements: false })) return;
 
   const embed = new EmbedBuilder()
     .setTitle(`${settings.emoji} Starboard`)

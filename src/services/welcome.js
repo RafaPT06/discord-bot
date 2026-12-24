@@ -4,6 +4,8 @@ const { createMemberEventCardBuffer } = require("../utils/levelCard");
 const { getCardBackground } = require("./config");
 const { BRAND_COLORS } = require("../utils/brandColors");
 
+const { validateConfiguredChannel } = require("./channelDelivery");
+
 const CARD_STYLE = "Custom Card (Modern)";
 const TEXT_STYLE = "Text only";
 
@@ -74,7 +76,7 @@ function normalizeMessageStyle(value, fallback = CARD_STYLE) {
   throw err;
 }
 
-async function updateWelcomeSettings(guildId, settings = {}) {
+async function updateWelcomeSettings(guildId, settings = {}, guild = null) {
   await ensureWelcomeTables();
   const current = await getWelcomeSettings(guildId);
   const welcomeChannelId = settings.welcomeChannelId !== undefined
@@ -100,6 +102,17 @@ async function updateWelcomeSettings(guildId, settings = {}) {
     : normalizeMessageStyle(current.goodbye_style, TEXT_STYLE);
   const showMember = typeof settings.showMember === "boolean" ? settings.showMember : current.show_member !== false;
   const showAvatar = typeof settings.showAvatar === "boolean" ? settings.showAvatar : current.show_avatar !== false;
+
+  if (guild) {
+    await validateConfiguredChannel(guild, {
+      channelId: welcomeChannelId, previousId: current.welcome_channel_id,
+      enabled: welcomeEnabled, label: "welcome channel", attachments: welcomeStyle === CARD_STYLE,
+    });
+    await validateConfiguredChannel(guild, {
+      channelId: goodbyeChannelId, previousId: current.goodbye_channel_id,
+      enabled: goodbyeEnabled, label: "goodbye channel", attachments: goodbyeStyle === CARD_STYLE,
+    });
+  }
 
   const res = await pool.query(
     `INSERT INTO welcome_settings (
@@ -227,7 +240,7 @@ async function sendMemberEvent(member, type, overrideChannelId = null, simulated
   if (!channelId) return false;
 
   const channel = await member.guild.channels.fetch(channelId).catch(() => null);
-  if (!channel?.isTextBased?.()) return false;
+  if (!channel?.isTextBased?.() || channel.guildId !== member.guild.id || typeof channel.send !== "function") return false;
 
   const configuredMessage = renderConfiguredMemberMessage(
     isGoodbye ? settings.goodbye_message : settings.welcome_message,

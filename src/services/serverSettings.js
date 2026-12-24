@@ -1,4 +1,5 @@
 const { pool } = require('../db/pool');
+const { validateConfiguredChannel } = require('./channelDelivery');
 
 function normalizeChannelId(value) {
   if (value === undefined) return undefined;
@@ -49,7 +50,7 @@ async function getLogSettings(guildId) {
   };
 }
 
-async function updateLogSettings(guildId, settings = {}) {
+async function updateLogSettings(guildId, settings = {}, guild = null) {
   await ensureLogTables();
   const current = await getLogSettings(guildId);
   const channelId = settings.channelId !== undefined ? normalizeChannelId(settings.channelId) : current.channel_id;
@@ -58,6 +59,10 @@ async function updateLogSettings(guildId, settings = {}) {
   const memberEvents = boolOr(current.member_events, settings.memberEvents);
   const moderationEvents = boolOr(current.moderation_events, settings.moderationEvents);
   const voiceEvents = boolOr(current.voice_events, settings.voiceEvents);
+
+  if (guild) await validateConfiguredChannel(guild, {
+    channelId, previousId: current.channel_id, enabled, label: 'log channel', embeds: true,
+  });
 
   const res = await pool.query(
     `INSERT INTO log_settings (guild_id, enabled, channel_id, message_events, member_events, moderation_events, voice_events, updated_at)
@@ -114,7 +119,7 @@ async function getModerationSettings(guildId) {
   };
 }
 
-async function updateModerationSettings(guildId, settings = {}) {
+async function updateModerationSettings(guildId, settings = {}, guild = null) {
   await ensureModerationTables();
   const current = await getModerationSettings(guildId);
   const modLogChannelId = settings.modLogChannelId !== undefined ? normalizeChannelId(settings.modLogChannelId) : current.mod_log_channel_id;
@@ -128,6 +133,11 @@ async function updateModerationSettings(guildId, settings = {}) {
   const antiSpam = typeof settings.antiSpam === 'boolean' ? settings.antiSpam : Boolean(current.anti_spam);
   const linkFilter = typeof settings.linkFilter === 'boolean' ? settings.linkFilter : Boolean(current.link_filter);
   const inviteFilter = typeof settings.inviteFilter === 'boolean' ? settings.inviteFilter : Boolean(current.invite_filter);
+
+  if (guild) await validateConfiguredChannel(guild, {
+    channelId: modLogChannelId, previousId: current.mod_log_channel_id, enabled,
+    label: 'moderation log channel', embeds: true,
+  });
 
   const res = await pool.query(
     `INSERT INTO moderation_settings (guild_id, enabled, warnings_enabled, automod_enabled, mod_log_channel_id, blocked_words, anti_spam, link_filter, invite_filter, updated_at)

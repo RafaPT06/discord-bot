@@ -1,4 +1,5 @@
 const { EmbedBuilder, PermissionFlagsBits } = require('discord.js');
+const { isGuildTextDestination } = require('./channelDelivery');
 const { getLogSettings, getModerationSettings } = require('./serverSettings');
 const { isUserModerationBypassed } = require('./moderationAccess');
 const { hasUnsafeExternalLink } = require('./mediaLinkSafety');
@@ -18,9 +19,8 @@ function trim(text, max = 900) {
 async function sendToConfiguredChannel(guild, channelId, embed) {
   if (!guild || !channelId) return false;
   const channel = guild.channels.cache.get(channelId) || await guild.channels.fetch(channelId).catch(() => null);
-  if (!channel?.isTextBased?.()) return false;
-  await channel.send({ embeds: [embed] }).catch(() => null);
-  return true;
+  if (!isGuildTextDestination(guild, channel)) return false;
+  return Boolean(await channel.send({ embeds: [embed] }).catch(() => null));
 }
 
 async function sendLog(guild, kind, title, fields = [], color = BRAND_COLORS.info) {
