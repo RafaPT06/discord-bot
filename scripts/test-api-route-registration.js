@@ -202,26 +202,38 @@ async function testPreviewAccents() {
       },
     ])),
   };
+  let failRender = false;
   const render = async options => {
+    if (failRender) throw new Error('private render details');
     rendered.push(options);
     return image;
   };
   const express = () => app;
   express.json = () => () => {};
+  function loadFeature(name) {
+    const featureFile = path.join(__dirname, '../src/web', name + '.js');
+    const feature = { exports: {} };
+    vm.runInNewContext(fs.readFileSync(featureFile, 'utf8'), {
+      module: feature,
+      URL,
+      require: dependency => imports[dependency] || {},
+    }, { filename: featureFile });
+    return feature.exports;
+  }
+  const imports = {
+    './apiAuth': { requireToken },
+    './apiResponseSecurity': require('../src/web/apiResponseSecurity'),
+    '../utils/brandColors': { BRAND_COLORS },
+    '../services/commandPerms': commandPolicy.exports,
+    '../utils/levelCard': { createMemberEventCardBuffer: render, createLevelCardBuffer: render },
+  };
   vm.runInNewContext(fs.readFileSync(filename, 'utf8'), {
     module: mod,
     process: { env: {} },
     require(name) {
       if (name === 'express') return express;
-      if (name === './apiAuth') return { requireToken };
-      if (name === './apiResponseSecurity') return require('../src/web/apiResponseSecurity');
-      if (name === '../utils/brandColors') return { BRAND_COLORS };
-      if (name === '../services/commandPerms') return commandPolicy.exports;
-      if (name === '../utils/levelCard') return {
-        createMemberEventCardBuffer: render,
-        createLevelCardBuffer: render,
-      };
-      return { registerRoutes() {} };
+      if (name === './cardPreviewRoutes' || name === './commandMetadataRoutes') return loadFeature(name.slice(2));
+      return imports[name] || { registerRoutes() {} };
     },
   }, { filename });
   const examples = [
@@ -248,6 +260,15 @@ async function testPreviewAccents() {
   }
   assert.match(response.commands.find(entry => entry.name === 'edit_image').accessDescription, /explicitly approved/);
   assert.match(response.commands.find(entry => entry.name === 'suggest').accessDescription, /Manage Server/);
+  commands.set('custom', { category: 'Custom', data: { toJSON: () => ({ name: 'custom', dm_permission: true, options: [{ name: 'sub', type: 1, options: [{ name: 'choice', type: 3, required: true, choices: [{ name: 'One', value: '1' }] }] }] }) } });
+  commands.set('no-name', {});
+  commandsHandler({}, { json(value) { response = value; } });
+  assert.equal(response.total, examples.length + 1);
+  const custom = JSON.parse(JSON.stringify(response.commands.find(entry => entry.name === 'custom')));
+  assert.equal(custom.category, 'Custom');
+  assert.equal(custom.description, 'No description provided.');
+  assert.equal(custom.dm, true);
+  assert.deepEqual(custom.options, [{ name: 'sub', description: '', type: 1, required: false, choices: [], options: [{ name: 'choice', description: '', type: 3, required: true, choices: [{ name: 'One', value: '1' }], options: [] }] }]);
   console.log('Command access metadata regression tests passed');
   assert.equal(typeof previewHandler, 'function');
   for (const [kind, fallback] of [
@@ -277,7 +298,37 @@ async function testPreviewAccents() {
     }
   }
   assert.equal(rendered.length, 27);
-  console.log('Preview route accent regression tests passed');
+  for (const [avatarUrl, expected] of [
+    ['https://cdn.discordapp.com/avatars/1/avatar.png', 'https://cdn.discordapp.com/avatars/1/avatar.png'],
+    ['https://media.discordapp.net/avatars/1/avatar.png?size=128', 'https://media.discordapp.net/avatars/1/avatar.png?size=128'],
+    ['https://cdn.discordapp.com:443/avatar.png', 'https://cdn.discordapp.com/avatar.png'],
+    ['http://cdn.discordapp.com/avatar.png', null],
+    ['https://cdn.discordapp.com.example.com/avatar.png', null],
+    ['https://example.com/avatar.png', null],
+    ['https://cdn.discordapp.com:8443/avatar.png', null],
+    ['https://user:pass@cdn.discordapp.com/avatar.png', null],
+    ['not a URL', null],
+  ]) {
+    const headers = {};
+    let response;
+    await previewHandler({ params: { kind: 'welcome' }, body: { avatarUrl } }, {
+      setHeader(key, value) { headers[key] = value; },
+      send(value) { response = value; },
+      status(code) { assert.fail(`Unexpected preview response: ${code}`); },
+    });
+    assert.equal(response, image);
+    assert.deepEqual(headers, { 'Content-Type': 'image/png', 'Cache-Control': 'private, no-store, max-age=0' });
+    assert.equal(rendered.at(-1).avatarUrl, expected);
+  }
+  const failed = { status(code) { this.code = code; return this; }, json(value) { this.body = JSON.parse(JSON.stringify(value)); return this; } };
+  await previewHandler({ params: { kind: 'unsupported' } }, failed);
+  assert.equal(failed.code, 400);
+  assert.deepEqual(failed.body, { ok: false, error: 'Unsupported preview type.' });
+  failRender = true;
+  await previewHandler({ params: { kind: 'welcome' }, body: {} }, failed);
+  assert.equal(failed.code, 500);
+  assert.deepEqual(failed.body, { ok: false, error: 'Could not render preview.' });
+  console.log('Preview route accent, avatar validation and error regression tests passed');
 }
 testPreviewAccents().catch(error => { console.error(error); process.exitCode = 1; });
 
@@ -422,3 +473,164 @@ async function testCoreSettingsRoutes() {
   console.log('Core dashboard settings API contract tests passed (8 authenticated routes)');
 }
 testCoreSettingsRoutes().catch(error => { console.error(error); process.exitCode = 1; });
+
+// Load every actual route module through the real bootstrap. Domain services
+// are isolated so registration cannot connect to Discord or PostgreSQL.
+async function testCompleteApiWiring() {
+  const security = require('../src/web/apiResponseSecurity');
+  const routeModules = [
+    ...expected,
+    { module: 'botStatusRoutes', routes: [['get', '/'], ['get', '/api/health'], ['get', '/api/stats']] },
+    { module: 'commandMetadataRoutes', routes: [['get', '/api/commands']] },
+    { module: 'cardPreviewRoutes', routes: [['post', '/api/previews/:kind']] },
+    { module: 'dashboardSimulationRoutes', routes: [['post', '/api/guilds/:guildId/simulations/:event']] },
+    { module: 'guildResourceRoutes', routes: [
+      ['get', '/api/guilds'], ['get', '/api/guilds/:guildId/channels'], ['get', '/api/guilds/:guildId/roles'],
+      ['get', '/api/guilds/:guildId/level-rewards'], ['post', '/api/guilds/:guildId/level-rewards'],
+      ['delete', '/api/guilds/:guildId/level-rewards/:level'],
+    ] },
+    { module: 'dashboardAccessRoutes', routes: [
+      ['get', '/api/owner'], ['get', '/api/guilds/:guildId/image-access'], ['post', '/api/guilds/:guildId/image-access'],
+      ['delete', '/api/guilds/:guildId/image-access/:userId'], ['get', '/api/guilds/:guildId/moderation-access'],
+      ['post', '/api/guilds/:guildId/moderation-access'], ['delete', '/api/guilds/:guildId/moderation-access/:userId'],
+      ['get', '/api/guilds/:guildId/users/search'],
+    ] },
+    { module: 'coreSettingsRoutes', routes: ['leveling', 'welcome', 'logs', 'moderation'].flatMap(feature =>
+      ['get', 'put'].map(method => [method, '/api/guilds/:guildId/' + feature])) },
+  ];
+  const publicRoutes = new Set(['get /', 'get /api/health']);
+  const routeMap = new Map();
+  const lifecycle = [];
+  const app = {
+    locals: {},
+    disable(name) { assert.equal(name, 'x-powered-by'); },
+    use(handler) { lifecycle.push(handler); },
+    listen(port, host) { assert.equal(port, 3009); assert.equal(host, '0.0.0.0'); lifecycle.push('listen'); },
+    ...Object.fromEntries(['get', 'put', 'post', 'patch', 'delete'].map(method => [
+      method, (route, ...handlers) => {
+        const key = method + ' ' + route;
+        assert(!routeMap.has(key), 'Duplicate route: ' + key);
+        if (publicRoutes.has(key)) {
+          assert.equal(handlers.length, 1, 'Only public health routes bypass token auth');
+        } else {
+          assert.equal(handlers.length, 2, key);
+          assert.equal(handlers[0], requireToken, key);
+        }
+        assert.equal(typeof handlers.at(-1), 'function', key);
+        routeMap.set(key, handlers.at(-1));
+        lifecycle.push(key);
+      },
+    ])),
+  };
+  const express = () => app;
+  const jsonParser = () => {};
+  express.json = () => jsonParser;
+  const guildId = '123456789012345678';
+  const guild = { id: guildId, memberCount: 8 };
+  let online = true;
+  const client = {
+    guilds: { cache: new Map([[guildId, guild], ['second', { memberCount: 7 }], ['empty', {}]]) },
+    commands: new Map([['ping', {}], ['help', {}]]),
+    ws: { ping: 23.6 },
+    user: { username: 'Meowz', tag: 'Meowz#0001', id: 'bot', displayAvatarURL(options) { assert.equal(options.size, 128); return 'avatar'; } },
+    isReady: () => online,
+  };
+  const simulations = [];
+  let simulationFailure;
+  const imports = {
+    express,
+    './apiAuth': { requireToken },
+    './apiResponseSecurity': security,
+    './guildContext': require('../src/web/guildContext'),
+    '../services/dashboardSimulations': {
+      async runDashboardSimulation(actualClient, actualGuild, event, payload) {
+        assert.equal(actualClient, client);
+        assert.equal(actualGuild, guild);
+        simulations.push([event, JSON.parse(JSON.stringify(payload))]);
+        if (simulationFailure) throw simulationFailure;
+        return { ok: true, simulation: event };
+      },
+    },
+  };
+  function load(name) {
+    const filename = path.join(__dirname, '../src/web', name + '.js');
+    const mod = { exports: {} };
+    vm.runInNewContext(fs.readFileSync(filename, 'utf8'), {
+      module: mod,
+      process: { env: { PORT: '3009' } },
+      require: name => imports[name] || {},
+      URL,
+    }, { filename });
+    return mod.exports;
+  }
+  for (const { module } of routeModules) {
+    imports['./' + module] = load(module);
+  }
+  const api = load('api');
+  api.startBotApi(client);
+  api.startBotApi(client); // Starting a second listener or registering twice is forbidden.
+  assert.equal(app.locals.meowzClient, client);
+  const expectedRoutes = routeModules.flatMap(module => module.routes.map(route => route.join(' '))).sort();
+  assert.deepEqual([...routeMap.keys()].sort(), expectedRoutes);
+  assert.equal(lifecycle[0], security.secureApiHeaders);
+  assert.equal(lifecycle[1], jsonParser);
+  assert.equal(typeof lifecycle[2], 'function');
+  assert.deepEqual(lifecycle.slice(-2), [security.apiErrorHandler, 'listen']);
+
+  async function invoke(key, params = {}, body) {
+    const response = {
+      code: 200,
+      status(code) { this.code = code; return this; },
+      json(value) { this.body = JSON.parse(JSON.stringify(value)); return this; },
+    };
+    await routeMap.get(key)({ app, params, body }, response);
+    return response;
+  }
+  const root = await invoke('get /');
+  assert.deepEqual(root.body, { ok: true, service: 'Meowz API' });
+  assert.equal((await invoke('get /api/health')).body.online, true);
+  const stats = (await invoke('get /api/stats')).body;
+  assert.equal(stats.ping, 24);
+  assert.equal(stats.servers, 3);
+  assert.equal(stats.users, 15);
+  assert.equal(stats.commands, 2);
+  assert.equal(stats.botId, 'bot');
+  assert.equal(stats.botName, 'Meowz');
+  assert.equal(stats.botTag, 'Meowz#0001');
+  assert.equal(stats.avatarUrl, 'avatar');
+  assert.match(stats.inviteUrl, /client_id=bot/);
+  assert.equal(stats.online, true);
+  assert.ok(Number.isFinite(stats.uptimeMs));
+  assert.ok(Number.isFinite(Date.parse(stats.updatedAt)));
+  online = false;
+  client.user = null;
+  client.ws.ping = Infinity;
+  const offline = (await invoke('get /api/stats')).body;
+  assert.equal(offline.botName, 'Meowz');
+  assert.equal(offline.ping, 0);
+  assert.equal(offline.inviteUrl, null);
+  assert.equal(offline.online, false);
+  assert.equal((await invoke('get /api/health')).body.online, false);
+
+  const simulation = 'post /api/guilds/:guildId/simulations/:event';
+  const params = { guildId, event: 'welcome' };
+  const response = await invoke(simulation, params, { userId: 'target', other: 'ignored' });
+  assert.deepEqual(response.body, { ok: true, simulation: 'welcome' });
+  assert.deepEqual(simulations.shift(), ['welcome', { userId: 'target' }]);
+  const missing = await invoke(simulation, { ...params, guildId: 'missing' });
+  assert.equal(missing.code, 404);
+  assert.equal(simulations.length, 0, 'Unknown guild must never run a simulation');
+  simulationFailure = Object.assign(new Error('Invalid simulation.'), { statusCode: 400 });
+  const invalid = await invoke(simulation, params);
+  assert.equal(invalid.code, 400);
+  assert.deepEqual(invalid.body, { ok: false, error: 'Invalid simulation.' });
+  simulations.shift();
+  simulationFailure = new Error('private Discord error');
+  const failed = await invoke(simulation, params);
+  assert.equal(failed.code, 500);
+  assert.deepEqual(failed.body, { ok: false, error: 'Could not run dashboard simulation.' });
+  simulations.shift();
+  assert.equal(simulations.length, 0);
+  console.log(`Complete API bootstrap passed (${routeMap.size} routes, ${routeMap.size - publicRoutes.size} authenticated; no duplicates; health, stats, and simulation contracts)`);
+}
+testCompleteApiWiring().catch(error => { console.error(error); process.exitCode = 1; });
