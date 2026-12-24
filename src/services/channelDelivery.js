@@ -29,6 +29,19 @@ function isGuildTextDestination(guild, channel, { allowAnnouncements = true } = 
     typeof channel.send === 'function');
 }
 
+// A read-only permissions snapshot for dashboard hints. Never substitute
+// missing data with a denial; the save path independently checks Discord.
+function channelDeliveryPermissions(guild, channel) {
+  if (!isGuildTextDestination(guild, channel) || !guild.members?.me) return null;
+  try {
+    const permissions = channel.permissionsFor(guild.members.me);
+    if (!permissions) return null;
+    return Object.fromEntries(Object.keys(permissionLabels).map(key => [key, permissions.has(key)]));
+  } catch {
+    return null;
+  }
+}
+
 async function requireGuildTextDestination(guild, value, {
   label = 'channel', allowAnnouncements = true, embeds = false, attachments = false,
 } = {}) {
@@ -72,5 +85,5 @@ async function validateConfiguredChannel(guild, { channelId, previousId, enabled
 
 module.exports = {
   ChannelDeliveryError, normalizeOptionalChannelId, isGuildTextDestination,
-  requireGuildTextDestination, validateConfiguredChannel,
+  requireGuildTextDestination, validateConfiguredChannel, channelDeliveryPermissions,
 };

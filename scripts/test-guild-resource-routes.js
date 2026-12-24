@@ -26,6 +26,7 @@ const roles = new Map([
   role(managedId, 'Integration', 2, true),
   role(tiedId, 'Reward A', 3),
 ].map(r => [r.id, r]));
+const allDelivery = { ViewChannel: true, SendMessages: true, EmbedLinks: true, AttachFiles: true };
 const channels = new Map([
   { id: 'voice', name: 'Voice', type: ChannelType.GuildVoice },
   { id: 'stage', name: 'Stage', type: ChannelType.GuildStageVoice },
@@ -34,7 +35,10 @@ const channels = new Map([
   { id: 'b', name: 'B', type: ChannelType.GuildAnnouncement, rawPosition: 2, position: 8, parentId: 'a', parent: { name: 'Alpha' }, manageable: true },
   { id: 'a', name: 'A', type: ChannelType.GuildText, rawPosition: 2, parentId: 'a', parent: { name: 'Alpha' } },
   { id: 'forum', name: 'Forum', type: ChannelType.GuildForum, parentId: 'z', parent: { name: 'Zeta' }, manageable: true },
-].map(c => [c.id, c]));
+].map(c => [c.id, {
+  ...c, guildId, send() {},
+  permissionsFor: () => ({ has: key => key !== 'AttachFiles' || c.id !== 'a' }),
+} ]));
 let freshRoles = roles;
 let failRoles = false;
 let failChannels = true;
@@ -117,6 +121,7 @@ const imports = {
   './apiResponseSecurity': require('../src/web/apiResponseSecurity'),
   './rolePermissions': permissions,
   '../services/levelRewardStore': store,
+  '../services/channelDelivery': require('../src/services/channelDelivery'),
 };
 const routes = loadModule('src/web/guildResourceRoutes.js', imports);
 const api = loadModule('src/web/api.js', { ...imports, express, './guildResourceRoutes': routes });
@@ -168,7 +173,13 @@ async function test() {
   ];
   for (const fail of [true, false]) {
     failChannels = fail;
-    success(await invoke('get', base + '/channels'), { guildId, channels: expectedChannels, total: 4 });
+    success(await invoke('get', base + '/channels'), {
+      guildId, total: 4,
+      channels: expectedChannels.map(channel => ({
+        ...channel, botPermissions: fail || channel.id === 'forum' ? null
+          : { ...allDelivery, AttachFiles: channel.id !== 'a' },
+      })),
+    });
   }
   for (const fail of [true, false]) {
     failRoles = fail;
