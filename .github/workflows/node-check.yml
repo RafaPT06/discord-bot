@@ -49,6 +49,12 @@ jobs:
           node --check src/web/guildResourceRoutes.js
           node --check src/services/levelRewardStore.js
           node --check src/services/leveling.js
+          node --check src/services/channelDelivery.js
+          node --check src/services/welcome.js
+          node --check src/services/serverSettings.js
+          node --check src/services/starboard.js
+          node --check src/web/coreSettingsRoutes.js
+          node --check scripts/test-channel-destinations.js
           node --check scripts/test-guild-resource-routes.js
           node --check src/web/dashboardAccessRoutes.js
           node --check src/services/dashboardAccessUsers.js
@@ -126,6 +132,7 @@ jobs:
           node scripts/test-dashboard-access-routes.js
           node scripts/test-guild-resource-routes.js
           node scripts/test-guild-context.js
+          node scripts/test-channel-destinations.js
           node scripts/test-avatar-tracker-store.js
 
       - name: Test backup containment

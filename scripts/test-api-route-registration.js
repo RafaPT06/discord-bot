@@ -339,26 +339,26 @@ async function testCoreSettingsRoutes() {
     {
       path: 'leveling', service: 'Level', label: 'leveling',
       defaults: { enabled: true, channelId: null, xpPerMessage: 15, cooldownSeconds: 60, stackRoles: true, updatedAt: null },
-      row: { enabled: false, channel_id: 'channel', xp_min: '42', cooldown_seconds: 120, stack_roles: false, updated_at: 'saved' },
-      expected: { enabled: false, channelId: 'channel', xpPerMessage: 42, cooldownSeconds: 120, stackRoles: false, updatedAt: 'saved' },
+      row: { enabled: false, channel_id: '100000000000000011', xp_min: '42', cooldown_seconds: 120, stack_roles: false, updated_at: 'saved' },
+      expected: { enabled: false, channelId: '100000000000000011', xpPerMessage: 42, cooldownSeconds: 120, stackRoles: false, updatedAt: 'saved' },
     },
     {
       path: 'welcome', service: 'Welcome', label: 'welcome',
       defaults: { welcomeEnabled: true, goodbyeEnabled: true, welcomeChannelId: null, goodbyeChannelId: null, welcomeMessage: '', goodbyeMessage: '', welcomeStyle: 'Custom Card (Modern)', goodbyeStyle: 'Text only', showMember: true, showAvatar: true, updatedAt: null },
-      row: { welcome_enabled: false, goodbye_enabled: false, welcome_channel_id: 'welcome', goodbye_channel_id: 'goodbye', welcome_message: 'Hello', goodbye_message: 'Bye', welcome_style: 'Text only', goodbye_style: 'Custom Card (Modern)', show_member: false, show_avatar: false, updated_at: 'saved' },
-      expected: { welcomeEnabled: false, goodbyeEnabled: false, welcomeChannelId: 'welcome', goodbyeChannelId: 'goodbye', welcomeMessage: 'Hello', goodbyeMessage: 'Bye', welcomeStyle: 'Text only', goodbyeStyle: 'Custom Card (Modern)', showMember: false, showAvatar: false, updatedAt: 'saved' },
+      row: { welcome_enabled: false, goodbye_enabled: false, welcome_channel_id: '100000000000000012', goodbye_channel_id: '100000000000000013', welcome_message: 'Hello', goodbye_message: 'Bye', welcome_style: 'Text only', goodbye_style: 'Custom Card (Modern)', show_member: false, show_avatar: false, updated_at: 'saved' },
+      expected: { welcomeEnabled: false, goodbyeEnabled: false, welcomeChannelId: '100000000000000012', goodbyeChannelId: '100000000000000013', welcomeMessage: 'Hello', goodbyeMessage: 'Bye', welcomeStyle: 'Text only', goodbyeStyle: 'Custom Card (Modern)', showMember: false, showAvatar: false, updatedAt: 'saved' },
     },
     {
       path: 'logs', service: 'Log', label: 'log',
       defaults: { enabled: false, channelId: null, messageEvents: true, memberEvents: true, moderationEvents: true, voiceEvents: false, updatedAt: null },
-      row: { enabled: true, channel_id: 'logs', message_events: false, member_events: false, moderation_events: false, voice_events: true, updated_at: 'saved' },
-      expected: { enabled: true, channelId: 'logs', messageEvents: false, memberEvents: false, moderationEvents: false, voiceEvents: true, updatedAt: 'saved' },
+      row: { enabled: true, channel_id: '100000000000000014', message_events: false, member_events: false, moderation_events: false, voice_events: true, updated_at: 'saved' },
+      expected: { enabled: true, channelId: '100000000000000014', messageEvents: false, memberEvents: false, moderationEvents: false, voiceEvents: true, updatedAt: 'saved' },
     },
     {
       path: 'moderation', service: 'Moderation', label: 'moderation',
       defaults: { enabled: false, warningsEnabled: true, automodEnabled: false, modLogChannelId: null, blockedWords: '', antiSpam: false, linkFilter: false, inviteFilter: false, updatedAt: null },
-      row: { enabled: true, warnings_enabled: false, automod_enabled: true, mod_log_channel_id: 'modlog', blocked_words: 'word', anti_spam: true, link_filter: true, invite_filter: true, updated_at: 'saved' },
-      expected: { enabled: true, warningsEnabled: false, automodEnabled: true, modLogChannelId: 'modlog', blockedWords: 'word', antiSpam: true, linkFilter: true, inviteFilter: true, updatedAt: 'saved' },
+      row: { enabled: true, warnings_enabled: false, automod_enabled: true, mod_log_channel_id: '100000000000000015', blocked_words: 'word', anti_spam: true, link_filter: true, invite_filter: true, updated_at: 'saved' },
+      expected: { enabled: true, warningsEnabled: false, automodEnabled: true, modLogChannelId: '100000000000000015', blockedWords: 'word', antiSpam: true, linkFilter: true, inviteFilter: true, updatedAt: 'saved' },
     },
   ];
 
@@ -406,6 +406,7 @@ async function testCoreSettingsRoutes() {
     './apiAuth': { requireToken },
     './guildContext': require('../src/web/guildContext'),
     './apiResponseSecurity': require('../src/web/apiResponseSecurity'),
+    '../services/channelDelivery': require('../src/services/channelDelivery'),
     '../services/leveling': services,
     '../services/welcome': services,
     '../services/serverSettings': services,
@@ -445,9 +446,9 @@ async function testCoreSettingsRoutes() {
     assert.deepEqual(calls.pop(), ['get' + service + 'Settings', guildId]);
     const patch = { ...expected };
     assertSuccess(await invoke(path, 'put', { guildId }, patch), expected);
-    assert.deepEqual(calls.pop(), ['update' + service + 'Settings', guildId, patch]);
+    assert.deepEqual(JSON.parse(JSON.stringify(calls.pop())), ['update' + service + 'Settings', guildId, patch, { id: guildId }]);
     assertSuccess(await invoke(path, 'put'), expected);
-    assert.deepEqual(JSON.parse(JSON.stringify(calls.pop())), ['update' + service + 'Settings', guildId, {}]);
+    assert.deepEqual(JSON.parse(JSON.stringify(calls.pop())), ['update' + service + 'Settings', guildId, {}, { id: guildId }]);
 
     for (const method of ['get', 'put']) {
       const missing = await invoke(path, method, { guildId: 'missing' }, patch);

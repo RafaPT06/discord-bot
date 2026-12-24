@@ -1,6 +1,7 @@
 const { requireToken } = require('./apiAuth');
 const { resolveGuild } = require('./guildContext');
-const { ChannelType } = require('discord.js');
+const { requireGuildTextDestination } = require('../services/channelDelivery');
+const { sendApiError } = require('./apiResponseSecurity');
 const { getSettings, setSettings, disable } = require('../services/starboard');
 
 
@@ -44,7 +45,7 @@ async function getStarboardSettings(req, res) {
     const settings = normalizeSettings(await getSettings(guild.id));
     return res.json({ ok: true, guildId: guild.id, settings, updatedAt: new Date().toISOString() });
   } catch (err) {
-    return res.status(err.statusCode || 500).json({ ok: false, error: err.message || 'Could not load starboard settings.' });
+    return sendApiError(res, err, 'Could not load starboard settings.');
   }
 }
 
@@ -64,15 +65,9 @@ async function updateStarboardSettings(req, res) {
       });
     }
 
-    const channelId = String(req.body?.channelId || '').trim();
-    if (!/^\d{15,25}$/.test(channelId)) {
-      return res.status(400).json({ ok: false, error: 'Choose a valid starboard channel.' });
-    }
-
-    const channel = guild.channels.cache.get(channelId) || await guild.channels.fetch(channelId).catch(() => null);
-    if (!channel || channel.type !== ChannelType.GuildText) {
-      return res.status(400).json({ ok: false, error: 'Starboard must use a text channel in this server.' });
-    }
+    const channel = await requireGuildTextDestination(guild, req.body?.channelId, {
+      label: 'starboard channel', allowAnnouncements: false, embeds: true,
+    });
 
     const threshold = normalizeThreshold(req.body?.threshold);
     const emoji = normalizeEmoji(req.body?.emoji);
@@ -85,7 +80,7 @@ async function updateStarboardSettings(req, res) {
       updatedAt: new Date().toISOString(),
     });
   } catch (err) {
-    return res.status(err.statusCode || 500).json({ ok: false, error: err.message || 'Could not save starboard settings.' });
+    return sendApiError(res, err, 'Could not save starboard settings.');
   }
 }
 
