@@ -42,6 +42,9 @@ jobs:
         run: |
           node --check index.js
           node --check src/web/api.js
+          node --check src/web/dashboardAccessRoutes.js
+          node --check src/services/dashboardAccessUsers.js
+          node --check scripts/test-dashboard-access-routes.js
           node --check src/web/apiAuth.js
           node --check src/web/apiResponseSecurity.js
           node --check scripts/test-api-security.js
@@ -112,6 +115,7 @@ jobs:
           node scripts/test-api-auth.js
           node scripts/test-api-security.js
           node scripts/test-api-route-registration.js
+          node scripts/test-dashboard-access-routes.js
           node scripts/test-guild-context.js
           node scripts/test-avatar-tracker-store.js
 

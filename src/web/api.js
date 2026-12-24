@@ -2,6 +2,7 @@ const { resolveGuild } = require('./guildContext');
 const { serializeRole: normalizeGuildRole } = require('./rolePermissions');
 const { requireToken } = require('./apiAuth');
 const { registerRoutes: registerCoreSettingsRoutes } = require('./coreSettingsRoutes');
+const { registerRoutes: registerDashboardAccessRoutes } = require('./dashboardAccessRoutes');
 const { secureApiHeaders, apiErrorHandler, sendApiError } = require('./apiResponseSecurity');
 const { registerRoutes: registerPanelDiagnosticsRoutes } = require('./panelDiagnosticsRoutes');
 const { registerRoutes: registerPanelActivityRoutes } = require('./panelActivityRoutes');
@@ -15,10 +16,8 @@ const { registerRoutes: registerStarboardDashboardRoutes } = require('./starboar
 const { registerRoutes: registerBackupDashboardRoutes } = require('./backupDashboardPatch');
 const { registerRoutes: registerServerLayoutDashboardRoutes } = require('./serverLayoutDashboardPatch');
 const express = require('express');
-const { ChannelType, PermissionFlagsBits } = require('discord.js');
-const { listEditImageAccessUsers, addEditImageAccessUser, removeEditImageAccessUser } = require('../services/editImageAccess');
+const { ChannelType } = require('discord.js');
 const { listLevelRewards, setLevelReward, deleteLevelReward } = require('../services/leveling');
-const { listModerationBypassUsers, addModerationBypassUser, removeModerationBypassUser } = require('../services/moderationAccess');
 const { createMemberEventCardBuffer, createLevelCardBuffer } = require('../utils/levelCard');
 const { BRAND_COLORS } = require('../utils/brandColors');
 const { runDashboardSimulation } = require('../services/dashboardSimulations');
@@ -124,170 +123,6 @@ function getCommands(client) {
     .filter(Boolean)
     .sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
 }
-
-
-
-async function resolveAccessUser(client, guild, userId, source, fallbackLabel = null) {
-  let username = null;
-  let displayName = fallbackLabel || null;
-  let avatarUrl = null;
-
-  try {
-    const member = await guild.members.fetch(userId);
-    username = member.user?.tag || member.user?.username || null;
-    displayName = member.displayName || username || displayName;
-    avatarUrl = member.user?.displayAvatarURL?.({ size: 64 }) || null;
-  } catch {
-    try {
-      const user = await client.users.fetch(userId);
-      username = user.tag || user.username || null;
-      displayName = username || displayName;
-      avatarUrl = user.displayAvatarURL?.({ size: 64 }) || null;
-    } catch {}
-  }
-
-  return {
-    userId,
-    username,
-    displayName: displayName || userId,
-    avatarUrl,
-    source,
-    removable: false,
-  };
-}
-
-function getBotOwnerId(client) {
-  const envOwner = process.env.OWNER_ID || process.env.BOT_OWNER_ID;
-  if (envOwner) return envOwner;
-  const appOwner = client.application?.owner;
-  if (!appOwner) return null;
-  if (appOwner.id) return appOwner.id;
-  if (appOwner.user?.id) return appOwner.user.id;
-  return null;
-}
-
-async function listDefaultImageAccessUsers(client, guild) {
-  const users = [];
-  const seen = new Set();
-  const ownerId = getBotOwnerId(client);
-
-  if (ownerId) {
-    const owner = await resolveAccessUser(client, guild, ownerId, 'bot_owner', 'Bot owner');
-    users.push(owner);
-    seen.add(ownerId);
-  }
-
-  try {
-    await guild.members.fetch();
-  } catch {
-    // If the bot cannot fetch all members, fall back to the member cache.
-  }
-
-  const managers = guild.members.cache
-    .filter((member) => {
-      if (member.user?.bot) return false;
-      if (seen.has(member.id)) return false;
-      return member.permissions?.has(PermissionFlagsBits.ManageGuild);
-    })
-    .map((member) => ({
-      userId: member.id,
-      username: member.user?.tag || member.user?.username || null,
-      displayName: member.displayName || member.user?.username || member.id,
-      avatarUrl: member.user?.displayAvatarURL?.({ size: 64 }) || null,
-      source: 'manage_server',
-      removable: false,
-    }))
-    .sort((a, b) => String(a.displayName).localeCompare(String(b.displayName)));
-
-  users.push(...managers);
-  return users;
-}
-
-
-async function listDefaultDashboardAccessUsers(client, guild) {
-  return listDefaultImageAccessUsers(client, guild);
-}
-
-async function resolveManualAccessRows(client, guild, rows) {
-  return Promise.all(rows.map(async (row) => {
-    let username = null;
-    let displayName = null;
-    let avatarUrl = null;
-    try {
-      const member = await guild.members.fetch(row.user_id);
-      username = member.user?.tag || member.user?.username || null;
-      displayName = member.displayName || username;
-      avatarUrl = member.user?.displayAvatarURL?.({ size: 64 }) || null;
-    } catch {
-      try {
-        const user = await client.users.fetch(row.user_id);
-        username = user.tag || user.username || null;
-        displayName = username;
-        avatarUrl = user.displayAvatarURL?.({ size: 64 }) || null;
-      } catch {}
-    }
-    return {
-      userId: row.user_id,
-      username,
-      displayName: displayName || username || row.user_id,
-      avatarUrl,
-      addedBy: row.added_by,
-      createdAt: row.created_at,
-      source: 'manual',
-      removable: true,
-    };
-  }));
-}
-
-async function searchGuildUsers(client, guild, query, limit = 10) {
-  const raw = String(query || '').trim();
-  if (!raw) return [];
-  const numeric = /^\d{15,25}$/.test(raw);
-  const seen = new Set();
-  const results = [];
-
-  function addMember(member) {
-    if (!member?.user || member.user.bot || seen.has(member.id)) return;
-    seen.add(member.id);
-    results.push({
-      userId: member.id,
-      username: member.user.tag || member.user.username || null,
-      displayName: member.displayName || member.user.username || member.id,
-      avatarUrl: member.user.displayAvatarURL?.({ size: 64 }) || null,
-    });
-  }
-
-  if (numeric) {
-    try { addMember(await guild.members.fetch(raw)); } catch {}
-    if (!seen.has(raw)) {
-      try {
-        const user = await client.users.fetch(raw);
-        if (!user.bot) results.push({ userId: user.id, username: user.tag || user.username || null, displayName: user.username || user.id, avatarUrl: user.displayAvatarURL?.({ size: 64 }) || null });
-      } catch {}
-    }
-  }
-
-  try {
-    const fetched = await guild.members.search({ query: raw, limit: Math.min(Math.max(Number(limit) || 10, 1), 25) });
-    fetched.forEach(addMember);
-  } catch {
-    try { await guild.members.fetch(); } catch {}
-    const lower = raw.toLowerCase();
-    guild.members.cache
-      .filter((member) => !member.user?.bot && (
-        member.user?.username?.toLowerCase().includes(lower) ||
-        member.user?.tag?.toLowerCase().includes(lower) ||
-        member.displayName?.toLowerCase().includes(lower) ||
-        member.id === raw
-      ))
-      .sort((a, b) => String(a.displayName || a.user?.username || '').localeCompare(String(b.displayName || b.user?.username || '')))
-      .slice(0, Math.min(Math.max(Number(limit) || 10, 1), 25))
-      .forEach(addMember);
-  }
-
-  return results.slice(0, Math.min(Math.max(Number(limit) || 10, 1), 25));
-}
-
 
 
 
@@ -442,15 +277,6 @@ function startBotApi(client) {
 
 
 
-  app.get('/api/owner', requireToken, async (_req, res) => {
-    try {
-      const ownerId = getBotOwnerId(client);
-      res.json({ ok: true, ownerId, updatedAt: new Date().toISOString() });
-    } catch (err) {
-      res.status(500).json({ ok: false, error: 'Could not resolve bot owner.' });
-    }
-  });
-
   app.get('/api/guilds', requireToken, (_req, res) => {
     const guilds = client.guilds.cache.map((guild) => ({
       id: guild.id,
@@ -541,77 +367,7 @@ function startBotApi(client) {
     }
   });
 
-  app.get('/api/guilds/:guildId/image-access', requireToken, async (req, res) => {
-    try {
-      const guild = resolveGuild(req, res);
-      if (!guild) return;
-
-      const defaultUsers = await listDefaultImageAccessUsers(client, guild);
-      const defaultIds = new Set(defaultUsers.map((user) => user.userId));
-      const rows = await listEditImageAccessUsers(req.params.guildId);
-      const users = await resolveManualAccessRows(client, guild, rows.filter((row) => !defaultIds.has(row.user_id)));
-
-      res.json({
-        ok: true,
-        guildId: req.params.guildId,
-        defaultUsers,
-        users,
-        total: users.length + defaultUsers.length,
-        manualTotal: users.length,
-        defaultTotal: defaultUsers.length,
-        updatedAt: new Date().toISOString(),
-      });
-    } catch (err) {
-      res.status(500).json({ ok: false, error: 'Could not load image access.' });
-    }
-  });
-
-  app.post('/api/guilds/:guildId/image-access', requireToken, async (req, res) => {
-    try {
-      const guild = resolveGuild(req, res);
-      if (!guild) return;
-
-      const userId = String(req.body?.userId || '').trim();
-      if (!/^\d{15,25}$/.test(userId)) {
-        return res.status(400).json({ ok: false, error: 'Invalid Discord user ID.' });
-      }
-
-      const defaultUsers = await listDefaultImageAccessUsers(client, guild);
-      if (defaultUsers.some((user) => user.userId === userId)) {
-        return res.json({
-          ok: true,
-          guildId: req.params.guildId,
-          userId,
-          defaultAccess: true,
-          message: 'This user already has default access.',
-          updatedAt: new Date().toISOString(),
-        });
-      }
-
-      await addEditImageAccessUser(req.params.guildId, userId, req.body?.addedBy || null);
-      res.json({ ok: true, guildId: req.params.guildId, userId, updatedAt: new Date().toISOString() });
-    } catch (err) {
-      res.status(500).json({ ok: false, error: 'Could not add image access user.' });
-    }
-  });
-
-  app.delete('/api/guilds/:guildId/image-access/:userId', requireToken, async (req, res) => {
-    try {
-      const guild = resolveGuild(req, res);
-      if (!guild) return;
-
-      const userId = String(req.params.userId || '').trim();
-      if (!/^\d{15,25}$/.test(userId)) {
-        return res.status(400).json({ ok: false, error: 'Invalid Discord user ID.' });
-      }
-
-      const removed = await removeEditImageAccessUser(req.params.guildId, userId);
-      res.json({ ok: true, guildId: req.params.guildId, userId, removed, updatedAt: new Date().toISOString() });
-    } catch (err) {
-      res.status(500).json({ ok: false, error: 'Could not remove image access user.' });
-    }
-  });
-
+  registerDashboardAccessRoutes(app);
 
   registerCoreSettingsRoutes(app);
 
@@ -625,71 +381,6 @@ function startBotApi(client) {
       return res.json(data);
     } catch (err) {
       return sendApiError(res, err, 'Could not run dashboard simulation.');
-    }
-  });
-
-
-  app.get('/api/guilds/:guildId/users/search', requireToken, async (req, res) => {
-    try {
-      const guild = resolveGuild(req, res);
-      if (!guild) return;
-      const users = await searchGuildUsers(client, guild, req.query.q || req.query.query || '', req.query.limit || 10);
-      res.json({ ok: true, guildId: req.params.guildId, users, total: users.length, updatedAt: new Date().toISOString() });
-    } catch (err) {
-      res.status(500).json({ ok: false, error: 'Could not search guild users.' });
-    }
-  });
-
-  app.get('/api/guilds/:guildId/moderation-access', requireToken, async (req, res) => {
-    try {
-      const guild = resolveGuild(req, res);
-      if (!guild) return;
-      const defaultUsers = await listDefaultDashboardAccessUsers(client, guild);
-      const defaultIds = new Set(defaultUsers.map((user) => user.userId));
-      const rows = await listModerationBypassUsers(req.params.guildId);
-      const users = await resolveManualAccessRows(client, guild, rows.filter((row) => !defaultIds.has(row.user_id)));
-      res.json({
-        ok: true,
-        guildId: req.params.guildId,
-        defaultUsers,
-        users,
-        total: users.length + defaultUsers.length,
-        manualTotal: users.length,
-        defaultTotal: defaultUsers.length,
-        updatedAt: new Date().toISOString(),
-      });
-    } catch (err) {
-      res.status(500).json({ ok: false, error: 'Could not load moderation access.' });
-    }
-  });
-
-  app.post('/api/guilds/:guildId/moderation-access', requireToken, async (req, res) => {
-    try {
-      const guild = resolveGuild(req, res);
-      if (!guild) return;
-      const userId = String(req.body?.userId || '').trim();
-      if (!/^\d{15,25}$/.test(userId)) return res.status(400).json({ ok: false, error: 'Invalid Discord user ID.' });
-      const defaultUsers = await listDefaultDashboardAccessUsers(client, guild);
-      if (defaultUsers.some((user) => user.userId === userId)) {
-        return res.json({ ok: true, guildId: req.params.guildId, userId, defaultAccess: true, message: 'This user already has default moderation bypass.', updatedAt: new Date().toISOString() });
-      }
-      await addModerationBypassUser(req.params.guildId, userId, req.body?.addedBy || null);
-      res.json({ ok: true, guildId: req.params.guildId, userId, updatedAt: new Date().toISOString() });
-    } catch (err) {
-      res.status(500).json({ ok: false, error: 'Could not add moderation bypass user.' });
-    }
-  });
-
-  app.delete('/api/guilds/:guildId/moderation-access/:userId', requireToken, async (req, res) => {
-    try {
-      const guild = resolveGuild(req, res);
-      if (!guild) return;
-      const userId = String(req.params.userId || '').trim();
-      if (!/^\d{15,25}$/.test(userId)) return res.status(400).json({ ok: false, error: 'Invalid Discord user ID.' });
-      const removed = await removeModerationBypassUser(req.params.guildId, userId);
-      res.json({ ok: true, guildId: req.params.guildId, userId, removed, updatedAt: new Date().toISOString() });
-    } catch (err) {
-      res.status(500).json({ ok: false, error: 'Could not remove moderation bypass user.' });
     }
   });
 
