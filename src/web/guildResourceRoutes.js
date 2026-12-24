@@ -1,4 +1,5 @@
 const { ChannelType } = require('discord.js');
+const { channelDeliveryPermissions } = require('../services/channelDelivery');
 const { requireToken } = require('./apiAuth');
 const { resolveGuild } = require('./guildContext');
 const { sendApiError } = require('./apiResponseSecurity');
@@ -23,7 +24,7 @@ async function getDashboardRoles(guild, { requireFresh = false } = {}) {
     .sort((a, b) => b.position - a.position || String(a.name).localeCompare(String(b.name)));
 }
 
-function normalizeGuildChannel(channel) {
+function normalizeGuildChannel(channel, guild, refreshed) {
   if (!channel) return null;
 
   const typeLabels = {
@@ -44,14 +45,18 @@ function normalizeGuildChannel(channel) {
     parentName: channel.parent?.name || null,
     position: Number.isFinite(channel.rawPosition) ? channel.rawPosition : (Number.isFinite(channel.position) ? channel.position : 0),
     manageable: Boolean(channel.manageable),
+    botPermissions: refreshed ? channelDeliveryPermissions(guild, channel) : null,
   };
 }
 
 async function getDashboardChannels(guild) {
+  let channels = guild.channels.cache;
+  let refreshed = false;
   try {
-    await guild.channels.fetch();
+    channels = await guild.channels.fetch();
+    refreshed = true;
   } catch {
-    // The cache is still useful if Discord cannot be fetched at this moment.
+    // Cached destinations remain useful, but do not claim current permissions.
   }
 
   const allowedTypes = new Set([
@@ -60,9 +65,9 @@ async function getDashboardChannels(guild) {
     ChannelType.GuildForum,
   ]);
 
-  return Array.from(guild.channels.cache.values())
+  return Array.from(channels.values())
     .filter((channel) => allowedTypes.has(channel.type))
-    .map(normalizeGuildChannel)
+    .map(channel => normalizeGuildChannel(channel, guild, refreshed))
     .filter(Boolean)
     .sort((a, b) => {
       const parentCompare = String(a.parentName || '').localeCompare(String(b.parentName || ''));
